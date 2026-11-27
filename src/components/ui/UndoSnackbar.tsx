@@ -1,0 +1,115 @@
+import * as Haptics from 'expo-haptics';
+import { RotateCcw } from 'lucide-react-native';
+import React, { useEffect } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { taskRepo } from '@/repositories';
+import { useUiStore } from '@/stores/ui-store';
+import { themeTokens } from '@/theme/tokens';
+
+const AUTO_DISMISS_MS = 4500;
+
+export function UndoSnackbar() {
+  const undoToast = useUiStore((s) => s.undoToast);
+  const clearUndoToast = useUiStore((s) => s.clearUndoToast);
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const timer = setTimeout(() => {
+      clearUndoToast();
+    }, AUTO_DISMISS_MS);
+    return () => clearTimeout(timer);
+  }, [undoToast, clearUndoToast]);
+
+  if (!undoToast) {
+    return null;
+  }
+
+  const handleUndo = () => {
+    try {
+      taskRepo.restore(undoToast.taskId);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } finally {
+      clearUndoToast();
+    }
+  };
+
+  // Sit cleanly above FloatingTabBar (height 64 + bottom offset)
+  const bottomPosition = Math.max(insets.bottom, 12) + 84;
+
+  return (
+    <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottomPosition }]}>
+      <View accessibilityLiveRegion="polite" style={styles.bar}>
+        <Text numberOfLines={1} style={styles.message}>
+          Deleted “{undoToast.title}”
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Undo deleting ${undoToast.title}`}
+          onPress={handleUndo}
+          style={({ pressed }) => [styles.undoBtn, pressed && styles.pressed]}
+        >
+          <RotateCcw size={15} color={themeTokens.colors.accentPrimary} strokeWidth={2} />
+          <Text style={styles.undoText}>Undo</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapper: {
+    position: 'absolute',
+    left: themeTokens.spacing.screenHorizontal,
+    right: themeTokens.spacing.screenHorizontal,
+    alignItems: 'center',
+    zIndex: 40,
+  },
+  bar: {
+    width: '100%',
+    maxWidth: 420,
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: themeTokens.colors.accentSecondary,
+    borderRadius: themeTokens.radius.pill,
+    borderWidth: 1,
+    borderColor: themeTokens.colors.glassBorder,
+    paddingLeft: 18,
+    paddingRight: 8,
+    paddingVertical: 6,
+    shadowColor: '#051A18',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  message: {
+    flex: 1,
+    color: themeTokens.colors.textOnDark,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  undoBtn: {
+    minHeight: 40,
+    minWidth: 78,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: themeTokens.colors.surfacePure,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 14,
+  },
+  undoText: {
+    color: themeTokens.colors.accentPrimary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+});

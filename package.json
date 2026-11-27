@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.30",
+    "@hookform/resolvers": "^7.0.9",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-navigation/bottom-tabs": "^7.22.0",
     "@shopify/flash-list": "~2.3.2",
@@ -32,6 +33,7 @@
     "nativewind": "^4.2.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-hook-form": "^7.92.0",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
@@ -40,6 +42,7 @@
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
     "tailwindcss": "^3.4.19",
+    "zod": "^3.25.76",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

@@ -65,7 +65,7 @@ function getLocalDayBounds(referenceMs: number): { startOfDayMs: number; endOfDa
   };
 }
 
-function sortTodayTasks(items: TaskRecord[], nowMs: number): TaskRecord[] {
+export function sortTodayTasks(items: TaskRecord[], nowMs: number): TaskRecord[] {
   return [...items].sort((a, b) => {
     // 1. Pinned tasks first
     if (a.isPinned !== b.isPinned) {
