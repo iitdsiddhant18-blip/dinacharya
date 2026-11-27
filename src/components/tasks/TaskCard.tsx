@@ -1,3 +1,6 @@
+import type { TaskRecord } from '@/db/types';
+import { themeTokens } from '@/theme/tokens';
+import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
 import * as Haptics from 'expo-haptics';
 import {
   Check,
@@ -8,10 +11,11 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
+  type SwipeableProps,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, {
   LinearTransition,
@@ -19,9 +23,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import type { TaskRecord } from '@/db/types';
-import { themeTokens } from '@/theme/tokens';
-import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
 
 interface TaskCardProps {
   task: TaskRecord;
@@ -38,7 +39,7 @@ export function TaskCard({
   onToggleDone,
   onDelete,
 }: TaskCardProps) {
-  const swipeableRef = useRef<SwipeableMethods | null>(null);
+  const swipeableRef = useRef<SwipeableMethods>(null);
   const isDone = task.status === 'done';
   const priorityMeta = getPriorityMeta(task.priority);
   const dueInfo = formatTaskDueLabel(task.dueAt, task.hasTime, referenceMs);
@@ -70,7 +71,7 @@ export function TaskCard({
     }
   };
 
-  const renderLeftActions = () => (
+  const renderLeftActions: SwipeableProps['renderLeftActions'] = () => (
     <View style={[styles.swipeAction, styles.completeAction]}>
       {isDone ? (
         <RotateCcw size={20} color={themeTokens.colors.textOnDark} strokeWidth={2} />
@@ -81,7 +82,7 @@ export function TaskCard({
     </View>
   );
 
-  const renderRightActions = () => (
+  const renderRightActions: SwipeableProps['renderRightActions'] = () => (
     <View style={[styles.swipeAction, styles.deleteAction]}>
       <Trash2 size={20} color={themeTokens.colors.textOnDark} strokeWidth={2} />
       <Text style={styles.swipeLabel}>Delete</Text>
@@ -108,13 +109,13 @@ export function TaskCard({
             accessibilityLabel={isDone ? `Mark ${task.title} as not done` : `Complete ${task.title}`}
             accessibilityState={{ checked: isDone }}
             onPress={handleToggle}
-            style={({ pressed }) => [styles.checkboxHitTarget, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.checkboxHitTarget, pressed ? styles.pressed : null]}
           >
             <View
               style={[
                 styles.checkboxVisual,
-                isDone && styles.checkboxChecked,
-                !isDone && task.priority > 0 && { borderColor: priorityMeta.color },
+                isDone ? styles.checkboxChecked : null,
+                !isDone && task.priority > 0 ? { borderColor: priorityMeta.color } : null,
               ]}
             >
               {isDone ? (
@@ -127,11 +128,11 @@ export function TaskCard({
             accessibilityRole="button"
             accessibilityLabel={`Edit ${task.title}`}
             onPress={() => onPress(task)}
-            style={({ pressed }) => [styles.bodyHitTarget, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.bodyHitTarget, pressed ? styles.pressed : null]}
           >
             <Animated.View style={[styles.bodyContent, contentAnimatedStyle]}>
               <View style={styles.titleRow}>
-                <Text numberOfLines={2} style={[styles.title, isDone && styles.titleDone]}>
+                <Text numberOfLines={2} style={[styles.title, isDone ? styles.titleDone : null]}>
                   {task.title}
                 </Text>
                 {task.isPinned ? (
@@ -145,7 +146,7 @@ export function TaskCard({
                     <View
                       style={[
                         styles.metaPill,
-                        !isDone && dueInfo.isOverdue && styles.overduePill,
+                        !isDone && dueInfo.isOverdue ? styles.overduePill : null,
                       ]}
                     >
                       <Clock3
@@ -160,7 +161,7 @@ export function TaskCard({
                       <Text
                         style={[
                           styles.metaText,
-                          !isDone && dueInfo.isOverdue && styles.overdueText,
+                          !isDone && dueInfo.isOverdue ? styles.overdueText : null,
                         ]}
                       >
                         {dueInfo.label}
