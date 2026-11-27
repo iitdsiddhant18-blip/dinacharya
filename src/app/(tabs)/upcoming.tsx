@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { CalendarRange, Plus } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -116,33 +116,31 @@ export default function UpcomingScreen() {
               <Text style={styles.emptySubtitle}>
                 Tasks with a future due date appear here grouped by calendar day.
               </Text>
-              <Pressable
+              <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Schedule a new task"
+                activeOpacity={0.85}
                 onPress={() => router.push('/task/new')}
-                style={({ pressed }) => [styles.emptyCta, pressed && styles.pressed]}
+                style={styles.emptyCta}
               >
                 <Plus size={18} color={themeTokens.colors.textOnDark} strokeWidth={2.2} />
                 <Text style={styles.emptyCtaText}>Schedule Task</Text>
-              </Pressable>
+              </TouchableOpacity>
             </GlassCard>
           }
         />
 
         <UndoSnackbar />
 
-        <Pressable
+        <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Schedule new task"
+          activeOpacity={0.85}
           onPress={() => router.push('/task/new')}
-          style={({ pressed }) => [
-            styles.fab,
-            { bottom: fabBottom },
-            pressed && styles.pressed,
-          ]}
+          style={[styles.fab, { bottom: fabBottom }]}
         >
           <Plus size={24} color={themeTokens.colors.textOnDark} strokeWidth={2.4} />
-        </Pressable>
+        </TouchableOpacity>
       </SafeAreaView>
     </ScreenBackground>
   );
@@ -272,8 +270,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 14,
     elevation: 10,
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });

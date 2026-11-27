@@ -8,7 +8,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { themeTokens } from '@/theme/tokens';
 
@@ -61,17 +61,15 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           };
 
           return (
-            <Pressable
+            <TouchableOpacity
               key={route.key}
               accessibilityRole="tab"
               accessibilityLabel={`${config.label} tab`}
               accessibilityState={{ selected: isFocused }}
+              activeOpacity={0.82}
               onPress={onPress}
               onLongPress={onLongPress}
-              style={({ pressed }) => [
-                isFocused ? styles.activePill : styles.inactiveCircle,
-                pressed && styles.pressed,
-              ]}
+              style={isFocused ? styles.activePill : styles.inactiveCircle}
             >
               <IconComponent
                 size={20}
@@ -83,7 +81,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
                   {config.label}
                 </Text>
               ) : null}
-            </Pressable>
+            </TouchableOpacity>
           );
         })}
       </View>
@@ -137,8 +135,5 @@ const styles = StyleSheet.create({
     color: themeTokens.colors.accentPrimary,
     fontSize: 13,
     fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });

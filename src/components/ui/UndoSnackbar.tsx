@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { RotateCcw } from 'lucide-react-native';
 import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { taskRepo } from '@/repositories';
 import { useUiStore } from '@/stores/ui-store';
@@ -44,15 +44,16 @@ export function UndoSnackbar() {
         <Text numberOfLines={1} style={styles.message}>
           Deleted “{undoToast.title}”
         </Text>
-        <Pressable
+        <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={`Undo deleting ${undoToast.title}`}
+          activeOpacity={0.82}
           onPress={handleUndo}
-          style={({ pressed }) => [styles.undoBtn, pressed && styles.pressed]}
+          style={styles.undoBtn}
         >
           <RotateCcw size={15} color={themeTokens.colors.accentPrimary} strokeWidth={2} />
           <Text style={styles.undoText}>Undo</Text>
-        </Pressable>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -108,8 +109,5 @@ const styles = StyleSheet.create({
     color: themeTokens.colors.accentPrimary,
     fontSize: 13,
     fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });

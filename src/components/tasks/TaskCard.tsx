@@ -109,7 +109,7 @@ export function TaskCard({
             accessibilityLabel={isDone ? `Mark ${task.title} as not done` : `Complete ${task.title}`}
             accessibilityState={{ checked: isDone }}
             onPress={handleToggle}
-            style={({ pressed }) => [styles.checkboxHitTarget, pressed ? styles.pressed : null]}
+            style={styles.checkboxHitTarget}
           >
             <View
               style={[
@@ -128,7 +128,7 @@ export function TaskCard({
             accessibilityRole="button"
             accessibilityLabel={`Edit ${task.title}`}
             onPress={() => onPress(task)}
-            style={({ pressed }) => [styles.bodyHitTarget, pressed ? styles.pressed : null]}
+            style={styles.bodyHitTarget}
           >
             <Animated.View style={[styles.bodyContent, contentAnimatedStyle]}>
               <View style={styles.titleRow}>
@@ -307,8 +307,5 @@ const styles = StyleSheet.create({
   },
   notesIndicator: {
     paddingHorizontal: 4,
-  },
-  pressed: {
-    opacity: 0.78,
   },
 });

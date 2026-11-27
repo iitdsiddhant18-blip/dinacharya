@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TaskForm } from '@/components/tasks/TaskForm';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
@@ -28,14 +28,15 @@ export default function NewTaskScreen() {
     <ScreenBackground>
       <SafeAreaView edges={['top']} style={styles.safe}>
         <View style={styles.header}>
-          <Pressable
+          <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Go back"
+            activeOpacity={0.8}
             onPress={() => router.back()}
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            style={styles.backBtn}
           >
             <ArrowLeft size={20} color={themeTokens.colors.textOnDark} strokeWidth={2} />
-          </Pressable>
+          </TouchableOpacity>
           <Text style={styles.headerTitle}>New Task</Text>
           <View style={styles.spacer} />
         </View>
@@ -74,8 +75,5 @@ const styles = StyleSheet.create({
   },
   spacer: {
     width: themeTokens.touchTargetMin,
-  },
-  pressed: {
-    opacity: 0.8,
   },
 });

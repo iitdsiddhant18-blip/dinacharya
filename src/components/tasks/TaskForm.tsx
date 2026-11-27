@@ -21,6 +21,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -339,30 +340,32 @@ export function TaskForm({
         </GlassCard>
 
         <View style={styles.actionsStack}>
-          <Pressable
+          <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel={mode === 'create' ? 'Create new task' : 'Save changes'}
+            activeOpacity={0.85}
             disabled={isSubmitting}
             onPress={() => {
               handleSubmit(onSubmit)();
             }}
-            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+            style={styles.primaryBtn}
           >
             <Text style={styles.primaryBtnText}>
               {mode === 'create' ? 'Create Task' : 'Save Changes'}
             </Text>
-          </Pressable>
+          </TouchableOpacity>
 
           {mode === 'edit' && onDelete ? (
-            <Pressable
+            <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Delete task"
+              activeOpacity={0.85}
               onPress={onDelete}
-              style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
+              style={styles.deleteBtn}
             >
               <Trash2 size={18} color={themeTokens.colors.danger} strokeWidth={2} />
               <Text style={styles.deleteBtnText}>Move to Trash</Text>
-            </Pressable>
+            </TouchableOpacity>
           ) : null}
         </View>
       </ScrollView>
@@ -550,8 +553,5 @@ const styles = StyleSheet.create({
     color: themeTokens.colors.danger,
     fontSize: 14,
     fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });
