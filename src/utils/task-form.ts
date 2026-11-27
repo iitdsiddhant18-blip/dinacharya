@@ -1,7 +1,7 @@
-import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
-import { z } from 'zod';
 import { MAX_TASK_TITLE_LENGTH } from '@/repositories/task-repo';
 import { themeTokens } from '@/theme/tokens';
+import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
+import { z } from 'zod';
 
 export const MAX_TASK_NOTES_LENGTH = 2000;
 
