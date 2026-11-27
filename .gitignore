@@ -41,3 +41,13 @@ example
 # generated native folders
 /ios
 /android
+
+# Dinacharya security & native build ignores
+*.keystore
+*.jks
+.env
+.env.*
+/android
+/ios
+
+.claude/
