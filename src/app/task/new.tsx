@@ -34,6 +34,8 @@ export default function NewTaskScreen() {
       dueAt: values.dueAt,
       hasTime: values.hasTime,
       isPinned: values.isPinned,
+      repeatRule: relations.repeatRule,
+      repeatEndAt: relations.repeatEndAt,
     });
     if (relations.tagIds.length > 0) {
       tagRepo.setTaskTags(created.id, relations.tagIds);

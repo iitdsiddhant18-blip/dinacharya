@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BulkActionBar } from '@/components/tasks/BulkActionBar';
 import { ReorderableTaskList } from '@/components/tasks/ReorderableTaskList';
 import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
 import { TaskCard } from '@/components/tasks/TaskCard';
@@ -24,10 +25,12 @@ import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
 import type { TaskRecord } from '@/db/types';
+import { useAppTheme } from '@/hooks/use-app-theme';
 import {
   useProjectById,
   useProjects,
   useProjectTasks,
+  useTags,
   useTaskBadgesMap,
 } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
@@ -36,7 +39,8 @@ import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 
 export default function ProjectDetailScreen() {
-  useStatusBarStyle('dark');
+  const theme = useAppTheme();
+  useStatusBarStyle(theme.statusBarPrimary);
 
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -45,15 +49,25 @@ export default function ProjectDetailScreen() {
   const [actionTask, setActionTask] = useState<TaskRecord | null>(null);
 
   const showUndoDelete = useUiStore((s) => s.showUndoDelete);
+  const selectionMode = useUiStore((s) => s.selectionMode);
+  const selectedTaskIds = useUiStore((s) => s.selectedTaskIds);
+  const enterSelectionMode = useUiStore((s) => s.enterSelectionMode);
+  const toggleTaskSelection = useUiStore((s) => s.toggleTaskSelection);
+  const clearSelection = useUiStore((s) => s.clearSelection);
+
   const project = useProjectById(id);
   const { active: activeProjects } = useProjects();
+  const tags = useTags();
   const { pinned, unpinned, completed } = useProjectTasks(id);
   const badgesMap = useTaskBadgesMap();
 
   useFocusEffect(
     useCallback(() => {
       setNowMs(Date.now());
-    }, [])
+      return () => {
+        clearSelection();
+      };
+    }, [clearSelection])
   );
 
   const handleOpenTask = (task: TaskRecord) => {
@@ -99,9 +113,15 @@ export default function ProjectDetailScreen() {
               accessibilityLabel="Go back"
               activeOpacity={0.8}
               onPress={() => router.back()}
-              style={styles.backBtn}
+              style={[
+                styles.backBtn,
+                {
+                  borderColor: theme.colors.inkPrimary,
+                  backgroundColor: theme.colors.cardCream,
+                },
+              ]}
             >
-              <ChevronLeft color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
+              <ChevronLeft color={theme.colors.inkPrimary} size={22} strokeWidth={2} />
             </TouchableOpacity>
             {project ? (
               <View style={styles.titleGroup}>
@@ -109,16 +129,21 @@ export default function ProjectDetailScreen() {
                   <ProjectIcon color={themeTokens.colors.inkOnDark} name={project.icon} size={15} />
                 </View>
                 <View style={styles.titleTextWrap}>
-                  <Text numberOfLines={1} style={styles.headerTitle}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.headerTitle, { color: theme.colors.inkPrimary }]}
+                  >
                     {project.name}
                   </Text>
-                  <Text style={styles.headerSub}>
+                  <Text style={[styles.headerSub, { color: theme.colors.inkSecondary }]}>
                     {totalOpen} open · {completed.length} completed
                   </Text>
                 </View>
               </View>
             ) : (
-              <Text style={styles.headerTitle}>Project</Text>
+              <Text style={[styles.headerTitle, { color: theme.colors.inkPrimary }]}>
+                Project
+              </Text>
             )}
           </View>
 
@@ -127,15 +152,36 @@ export default function ProjectDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel={reorderMode ? 'Finish reordering' : 'Reorder tasks'}
               activeOpacity={0.82}
-              onPress={() => setReorderMode((prev) => !prev)}
-              style={[styles.reorderBtn, reorderMode && styles.reorderBtnActive]}
+              onPress={() => {
+                clearSelection();
+                setReorderMode((prev) => !prev);
+              }}
+              style={[
+                styles.reorderBtn,
+                {
+                  backgroundColor: reorderMode
+                    ? theme.colors.accent
+                    : theme.colors.sandPill,
+                },
+              ]}
             >
               {reorderMode ? (
-                <Check color={themeTokens.colors.inkPrimary} size={16} strokeWidth={2.5} />
+                <Check color={theme.colors.inkOnAccent} size={16} strokeWidth={2.5} />
               ) : (
-                <ArrowUpDown color={themeTokens.colors.inkPrimary} size={16} strokeWidth={2} />
+                <ArrowUpDown color={theme.colors.inkPrimary} size={16} strokeWidth={2} />
               )}
-              <Text style={styles.reorderText}>{reorderMode ? 'Done' : 'Order'}</Text>
+              <Text
+                style={[
+                  styles.reorderText,
+                  {
+                    color: reorderMode
+                      ? theme.colors.inkOnAccent
+                      : theme.colors.inkPrimary,
+                  },
+                ]}
+              >
+                {reorderMode ? 'Done' : 'Order'}
+              </Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -154,8 +200,10 @@ export default function ProjectDetailScreen() {
             {pinned.length > 0 ? (
               <View style={styles.sectionBlock}>
                 <View style={styles.sectionLabelRow}>
-                  <Pin color={themeTokens.colors.inkSecondary} size={13} strokeWidth={2.2} />
-                  <Text style={styles.sectionLabel}>Pinned</Text>
+                  <Pin color={theme.colors.inkSecondary} size={13} strokeWidth={2.2} />
+                  <Text style={[styles.sectionLabel, { color: theme.colors.inkSecondary }]}>
+                    Pinned
+                  </Text>
                 </View>
                 {pinned.map((task) => (
                   <TaskCard
@@ -164,6 +212,9 @@ export default function ProjectDetailScreen() {
                     referenceMs={nowMs}
                     badges={badgesMap.get(task.id)}
                     hideProjectBadge
+                    selectionMode={selectionMode}
+                    isSelected={selectedTaskIds.includes(task.id)}
+                    onToggleSelect={(t) => toggleTaskSelection(t.id)}
                     onPress={handleOpenTask}
                     onLongPress={setActionTask}
                     onToggleDone={handleToggleDone}
@@ -176,7 +227,9 @@ export default function ProjectDetailScreen() {
             {unpinned.length > 0 ? (
               <View style={styles.sectionBlock}>
                 {pinned.length > 0 ? (
-                  <Text style={styles.sectionLabel}>Tasks</Text>
+                  <Text style={[styles.sectionLabel, { color: theme.colors.inkSecondary }]}>
+                    Tasks
+                  </Text>
                 ) : null}
                 {reorderMode ? (
                   <ReorderableTaskList tasks={unpinned} referenceMs={nowMs} onReorder={handleReorder} />
@@ -188,6 +241,9 @@ export default function ProjectDetailScreen() {
                       referenceMs={nowMs}
                       badges={badgesMap.get(task.id)}
                       hideProjectBadge
+                      selectionMode={selectionMode}
+                      isSelected={selectedTaskIds.includes(task.id)}
+                      onToggleSelect={(t) => toggleTaskSelection(t.id)}
                       onPress={handleOpenTask}
                       onLongPress={setActionTask}
                       onToggleDone={handleToggleDone}
@@ -200,8 +256,8 @@ export default function ProjectDetailScreen() {
 
             {totalOpen === 0 ? (
               <SurfaceCard style={styles.emptyCard} tone="cream">
-                <View style={styles.emptyIconCircle}>
-                  <Inbox color={themeTokens.colors.inkPrimary} size={22} strokeWidth={1.9} />
+                <View style={[styles.emptyIconCircle, { backgroundColor: theme.colors.sandPill }]}>
+                  <Inbox color={theme.colors.inkPrimary} size={22} strokeWidth={1.9} />
                 </View>
                 <Text style={styles.emptyTitle}>No open tasks in {project.name}</Text>
                 <Text style={styles.emptySubtitle}>
@@ -212,7 +268,9 @@ export default function ProjectDetailScreen() {
 
             {completed.length > 0 ? (
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>Completed ({completed.length})</Text>
+                <Text style={[styles.sectionLabel, { color: theme.colors.inkSecondary }]}>
+                  Completed ({completed.length})
+                </Text>
                 {completed.map((task) => (
                   <TaskCard
                     key={task.id}
@@ -220,6 +278,9 @@ export default function ProjectDetailScreen() {
                     referenceMs={nowMs}
                     badges={badgesMap.get(task.id)}
                     hideProjectBadge
+                    selectionMode={selectionMode}
+                    isSelected={selectedTaskIds.includes(task.id)}
+                    onToggleSelect={(t) => toggleTaskSelection(t.id)}
                     onPress={handleOpenTask}
                     onLongPress={setActionTask}
                     onToggleDone={handleToggleDone}
@@ -233,7 +294,7 @@ export default function ProjectDetailScreen() {
 
         <UndoSnackbar />
 
-        {project ? (
+        {project && !selectionMode ? (
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel={`Add task to ${project.name}`}
@@ -241,11 +302,19 @@ export default function ProjectDetailScreen() {
             onPress={() =>
               router.push({ pathname: '/task/new', params: { projectId: project.id } })
             }
-            style={[styles.fab, { bottom: fabBottom }]}
+            style={[styles.fab, { bottom: fabBottom, backgroundColor: theme.colors.accent }]}
           >
-            <Plus color={themeTokens.colors.inkPrimary} size={26} strokeWidth={2.5} />
+            <Plus color={theme.colors.inkOnAccent} size={26} strokeWidth={2.5} />
           </TouchableOpacity>
         ) : null}
+
+        <BulkActionBar
+          visibleTaskIds={[...pinned, ...unpinned].map((t) => t.id)}
+          projects={activeProjects}
+          tags={tags}
+          bottomOffset={Math.max(insets.bottom, 16) + 8}
+          onActionCompleted={() => setNowMs(Date.now())}
+        />
 
         <TaskActionSheet
           task={actionTask}
@@ -256,6 +325,7 @@ export default function ProjectDetailScreen() {
           onMoveProject={handleMoveProject}
           onEdit={handleOpenTask}
           onDelete={handleDelete}
+          onSelectMultiple={(t) => enterSelectionMode(t.id)}
         />
       </SafeAreaView>
     </ScreenBackground>
@@ -285,7 +355,6 @@ const styles = StyleSheet.create({
     height: themeTokens.touchTargetMin,
     borderRadius: themeTokens.radius.pill,
     borderWidth: 1.2,
-    borderColor: themeTokens.colors.inkPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -307,12 +376,10 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: themeTokens.fonts.display,
-    color: themeTokens.colors.inkPrimary,
     fontSize: 20,
     fontWeight: '700',
   },
   headerSub: {
-    color: themeTokens.colors.inkSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -321,15 +388,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.sandPill,
     borderRadius: themeTokens.radius.pill,
     paddingHorizontal: 14,
   },
-  reorderBtnActive: {
-    backgroundColor: themeTokens.colors.accentOrange,
-  },
   reorderText: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -348,7 +410,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sectionLabel: {
-    color: themeTokens.colors.inkSecondary,
     fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
@@ -370,7 +431,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: themeTokens.colors.sandPill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -391,7 +451,6 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: themeTokens.colors.accentOrange,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#121510',

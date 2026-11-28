@@ -1,3 +1,5 @@
+import { BulkActionBar } from '@/components/tasks/BulkActionBar';
+import { QuickAddBar } from '@/components/tasks/QuickAddBar';
 import { ReorderableTaskList } from '@/components/tasks/ReorderableTaskList';
 import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
 import { TaskCard } from '@/components/tasks/TaskCard';
@@ -6,7 +8,7 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
 import type { TaskRecord } from '@/db/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
+import { useProjects, useTags, useTaskBadgesMap } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskViews } from '@/hooks/use-tasks';
 import { taskRepo } from '@/repositories';
@@ -62,14 +64,24 @@ export default function TodayScreen() {
   const setActiveScope = useUiStore((s) => s.setActiveScope);
   const showUndoDelete = useUiStore((s) => s.showUndoDelete);
 
+  const selectionMode = useUiStore((s) => s.selectionMode);
+  const selectedTaskIds = useUiStore((s) => s.selectedTaskIds);
+  const enterSelectionMode = useUiStore((s) => s.enterSelectionMode);
+  const toggleTaskSelection = useUiStore((s) => s.toggleTaskSelection);
+  const clearSelection = useUiStore((s) => s.clearSelection);
+
   useFocusEffect(
     useCallback(() => {
       setNowMs(Date.now());
-    }, [])
+      return () => {
+        clearSelection();
+      };
+    }, [clearSelection])
   );
 
   const { today, overdue, completed, counts } = useTaskViews(nowMs);
   const { active: activeProjects } = useProjects();
+  const tags = useTags();
   const badgesMap = useTaskBadgesMap();
   const nowDate = new Date(nowMs);
 
@@ -136,7 +148,10 @@ export default function TodayScreen() {
             accessibilityRole="button"
             accessibilityLabel={effectiveReorderMode ? 'Finish reordering' : 'Reorder today tasks'}
             activeOpacity={0.82}
-            onPress={() => setReorderMode((prev) => !prev)}
+            onPress={() => {
+              clearSelection();
+              setReorderMode((prev) => !prev);
+            }}
             style={[
               styles.reorderBtn,
               {
@@ -186,6 +201,13 @@ export default function TodayScreen() {
         </Text>
       </TouchableOpacity>
 
+      <QuickAddBar
+        projects={activeProjects}
+        tags={tags}
+        referenceMs={nowMs}
+        onTaskCreated={() => setNowMs(Date.now())}
+      />
+
       <View style={styles.statsRow}>
         <SurfaceCard style={styles.statCard} tone="mint">
           <View style={styles.statTop}>
@@ -230,6 +252,7 @@ export default function TodayScreen() {
               accessibilityLabel={`Show ${scope.label} tasks`}
               accessibilityState={{ selected: active }}
               onPress={() => {
+                clearSelection();
                 setReorderMode(false);
                 setActiveScope(scope.key);
               }}
@@ -271,6 +294,9 @@ export default function TodayScreen() {
               task={task}
               referenceMs={nowMs}
               badges={badgesMap.get(task.id)}
+              selectionMode={selectionMode}
+              isSelected={selectedTaskIds.includes(task.id)}
+              onToggleSelect={(t) => toggleTaskSelection(t.id)}
               onPress={handleOpenTask}
               onLongPress={setActionTask}
               onToggleDone={handleToggleDone}
@@ -345,6 +371,9 @@ export default function TodayScreen() {
                 task={item}
                 referenceMs={nowMs}
                 badges={badgesMap.get(item.id)}
+                selectionMode={selectionMode}
+                isSelected={selectedTaskIds.includes(item.id)}
+                onToggleSelect={(t) => toggleTaskSelection(t.id)}
                 onPress={handleOpenTask}
                 onLongPress={setActionTask}
                 onToggleDone={handleToggleDone}
@@ -356,15 +385,25 @@ export default function TodayScreen() {
 
         <UndoSnackbar />
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Create new task"
-          activeOpacity={0.85}
-          onPress={() => router.push('/task/new')}
-          style={[styles.fab, { bottom: fabBottom, backgroundColor: theme.colors.accent }]}
-        >
-          <Plus color={theme.colors.inkOnAccent} size={26} strokeWidth={2.5} />
-        </TouchableOpacity>
+        {!selectionMode ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Create task"
+            activeOpacity={0.85}
+            onPress={() => router.push('/task/new')}
+            style={[styles.fab, { bottom: fabBottom, backgroundColor: theme.colors.accent }]}
+          >
+            <Plus color={theme.colors.inkOnAccent} size={28} strokeWidth={2.5} />
+          </TouchableOpacity>
+        ) : null}
+
+        <BulkActionBar
+          visibleTaskIds={today.map((t) => t.id)}
+          projects={activeProjects}
+          tags={tags}
+          bottomOffset={Math.max(insets.bottom, 12) + 82}
+          onActionCompleted={() => setNowMs(Date.now())}
+        />
 
         <TaskActionSheet
           task={actionTask}
@@ -375,6 +414,7 @@ export default function TodayScreen() {
           onMoveProject={handleMoveProject}
           onEdit={handleOpenTask}
           onDelete={handleDelete}
+          onSelectMultiple={(t) => enterSelectionMode(t.id)}
         />
       </SafeAreaView>
     </ScreenBackground>
@@ -419,14 +459,12 @@ const styles = StyleSheet.create({
   },
   greeting: {
     fontFamily: themeTokens.fonts.display,
-    color: themeTokens.colors.inkPrimary,
     fontSize: 30,
     fontWeight: '700',
     letterSpacing: -0.5,
   },
   dateSubtitle: {
     marginTop: 4,
-    color: themeTokens.colors.inkSecondary,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -435,7 +473,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.sandPill,
     borderRadius: themeTokens.radius.pill,
     paddingHorizontal: 14,
   },
@@ -443,7 +480,6 @@ const styles = StyleSheet.create({
     backgroundColor: themeTokens.colors.accentOrange,
   },
   reorderBtnText: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -504,7 +540,6 @@ const styles = StyleSheet.create({
     minHeight: 42,
     paddingHorizontal: 15,
     borderRadius: themeTokens.radius.pill,
-    backgroundColor: themeTokens.colors.sandPill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -512,7 +547,6 @@ const styles = StyleSheet.create({
     backgroundColor: themeTokens.colors.accentOrange,
   },
   scopeText: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -566,12 +600,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.accentOrange,
     borderRadius: themeTokens.radius.pill,
     paddingHorizontal: 22,
   },
   emptyCtaText: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -581,7 +613,6 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: themeTokens.colors.accentOrange,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#121510',

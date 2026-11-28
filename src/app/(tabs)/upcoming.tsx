@@ -1,3 +1,4 @@
+import { QuickAddBar } from '@/components/tasks/QuickAddBar';
 import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
@@ -5,7 +6,7 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
 import type { TaskRecord } from '@/db/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
+import { useProjects, useTags, useTaskBadgesMap } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskViews } from '@/hooks/use-tasks';
 import { taskRepo } from '@/repositories';
@@ -46,6 +47,7 @@ export default function UpcomingScreen() {
 
   const { upcoming } = useTaskViews(nowMs, upcomingDays);
   const { active: activeProjects } = useProjects();
+  const tags = useTags();
   const badgesMap = useTaskBadgesMap();
 
   const sections = useMemo(
@@ -133,6 +135,13 @@ export default function UpcomingScreen() {
                   );
                 })}
               </View>
+
+              <QuickAddBar
+                projects={activeProjects}
+                tags={tags}
+                referenceMs={nowMs}
+                onTaskCreated={() => setNowMs(Date.now())}
+              />
             </View>
           }
           renderSectionHeader={({ section }) => (

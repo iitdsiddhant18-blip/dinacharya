@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import {
   CheckCircle2,
+  CheckSquare,
   FolderInput,
   Pencil,
   Pin,
@@ -21,6 +22,7 @@ import {
 } from 'react-native';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import type { ProjectRecord, TaskRecord } from '@/db/types';
+import { useAppTheme } from '@/hooks/use-app-theme';
 import { themeTokens } from '@/theme/tokens';
 
 interface TaskActionSheetProps {
@@ -32,6 +34,7 @@ interface TaskActionSheetProps {
   onMoveProject: (task: TaskRecord, projectId: string) => void;
   onEdit: (task: TaskRecord) => void;
   onDelete: (task: TaskRecord) => void;
+  onSelectMultiple?: (task: TaskRecord) => void;
 }
 
 export function TaskActionSheet({
@@ -43,7 +46,10 @@ export function TaskActionSheet({
   onMoveProject,
   onEdit,
   onDelete,
+  onSelectMultiple,
 }: TaskActionSheetProps) {
+  const theme = useAppTheme();
+
   if (!task) {
     return null;
   }
@@ -65,9 +71,9 @@ export function TaskActionSheet({
           onPress={onClose}
           style={styles.backdropDismiss}
         />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { backgroundColor: theme.colors.canvasPrimary }]}>
           <View style={styles.sheetHeader}>
-            <Text numberOfLines={2} style={styles.sheetTitle}>
+            <Text numberOfLines={2} style={[styles.sheetTitle, { color: theme.colors.inkPrimary }]}>
               {task.title}
             </Text>
             <TouchableOpacity
@@ -75,26 +81,53 @@ export function TaskActionSheet({
               accessibilityLabel="Close menu"
               activeOpacity={0.8}
               onPress={onClose}
-              style={styles.closeBtn}
+              style={[styles.closeBtn, { backgroundColor: theme.colors.sandPill }]}
             >
-              <X color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2.2} />
+              <X color={theme.colors.inkPrimary} size={18} strokeWidth={2.2} />
             </TouchableOpacity>
           </View>
 
           <View style={styles.actionsList}>
+            {onSelectMultiple ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Select multiple tasks"
+                activeOpacity={0.82}
+                onPress={() => runAction(() => onSelectMultiple(task))}
+                style={[
+                  styles.actionRow,
+                  {
+                    backgroundColor: theme.colors.cardCream,
+                    borderColor: theme.colors.borderWarm,
+                  },
+                ]}
+              >
+                <CheckSquare color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+                <Text style={[styles.actionText, { color: theme.colors.inkPrimary }]}>
+                  Select multiple
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel={task.isPinned ? 'Unpin task' : 'Pin task'}
               activeOpacity={0.82}
               onPress={() => runAction(() => onTogglePin(task))}
-              style={styles.actionRow}
+              style={[
+                styles.actionRow,
+                {
+                  backgroundColor: theme.colors.cardCream,
+                  borderColor: theme.colors.borderWarm,
+                },
+              ]}
             >
               {task.isPinned ? (
-                <PinOff color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2} />
+                <PinOff color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
               ) : (
-                <Pin color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2} />
+                <Pin color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
               )}
-              <Text style={styles.actionText}>
+              <Text style={[styles.actionText, { color: theme.colors.inkPrimary }]}>
                 {task.isPinned ? 'Unpin from top' : 'Pin to top'}
               </Text>
             </TouchableOpacity>
@@ -104,14 +137,20 @@ export function TaskActionSheet({
               accessibilityLabel={isDone ? 'Reopen task' : 'Mark task as done'}
               activeOpacity={0.82}
               onPress={() => runAction(() => onToggleDone(task))}
-              style={styles.actionRow}
+              style={[
+                styles.actionRow,
+                {
+                  backgroundColor: theme.colors.cardCream,
+                  borderColor: theme.colors.borderWarm,
+                },
+              ]}
             >
               {isDone ? (
-                <RotateCcw color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2} />
+                <RotateCcw color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
               ) : (
-                <CheckCircle2 color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2} />
+                <CheckCircle2 color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
               )}
-              <Text style={styles.actionText}>
+              <Text style={[styles.actionText, { color: theme.colors.inkPrimary }]}>
                 {isDone ? 'Reopen task' : 'Mark as completed'}
               </Text>
             </TouchableOpacity>
@@ -121,18 +160,28 @@ export function TaskActionSheet({
               accessibilityLabel="Edit task details"
               activeOpacity={0.82}
               onPress={() => runAction(() => onEdit(task))}
-              style={styles.actionRow}
+              style={[
+                styles.actionRow,
+                {
+                  backgroundColor: theme.colors.cardCream,
+                  borderColor: theme.colors.borderWarm,
+                },
+              ]}
             >
-              <Pencil color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2} />
-              <Text style={styles.actionText}>Edit details & subtasks</Text>
+              <Pencil color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.actionText, { color: theme.colors.inkPrimary }]}>
+                Edit details & subtasks
+              </Text>
             </TouchableOpacity>
           </View>
 
           {projects.length > 1 ? (
             <View style={styles.moveSection}>
               <View style={styles.moveHeader}>
-                <FolderInput color={themeTokens.colors.inkSecondary} size={14} strokeWidth={2} />
-                <Text style={styles.moveLabel}>Move to project</Text>
+                <FolderInput color={theme.colors.inkSecondary} size={14} strokeWidth={2} />
+                <Text style={[styles.moveLabel, { color: theme.colors.inkSecondary }]}>
+                  Move to project
+                </Text>
               </View>
               <ScrollView
                 horizontal
@@ -150,18 +199,26 @@ export function TaskActionSheet({
                       onPress={() => runAction(() => onMoveProject(task, proj.id))}
                       style={[
                         styles.projectPill,
-                        selected && styles.projectPillSelected,
+                        {
+                          backgroundColor: selected
+                            ? theme.colors.olivePillDark
+                            : theme.colors.sandPill,
+                        },
                       ]}
                     >
                       <ProjectIcon
                         name={proj.icon}
-                        color={selected ? themeTokens.colors.inkOnDark : proj.color}
+                        color={selected ? theme.colors.inkOnDark : proj.color}
                         size={14}
                       />
                       <Text
                         style={[
                           styles.projectPillText,
-                          selected && styles.projectPillTextSelected,
+                          {
+                            color: selected
+                              ? theme.colors.inkOnDark
+                              : theme.colors.inkPrimary,
+                          },
                         ]}
                       >
                         {proj.name}
@@ -178,10 +235,18 @@ export function TaskActionSheet({
             accessibilityLabel="Move task to Trash"
             activeOpacity={0.82}
             onPress={() => runAction(() => onDelete(task))}
-            style={styles.deleteRow}
+            style={[
+              styles.deleteRow,
+              {
+                backgroundColor: theme.colors.cardCream,
+                borderColor: theme.colors.borderWarm,
+              },
+            ]}
           >
-            <Trash2 color={themeTokens.colors.danger} size={18} strokeWidth={2} />
-            <Text style={styles.deleteText}>Move to Trash</Text>
+            <Trash2 color={theme.colors.danger} size={18} strokeWidth={2} />
+            <Text style={[styles.deleteText, { color: theme.colors.danger }]}>
+              Move to Trash
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -199,7 +264,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    backgroundColor: themeTokens.colors.canvasCream,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
@@ -216,7 +280,6 @@ const styles = StyleSheet.create({
   sheetTitle: {
     flex: 1,
     fontFamily: themeTokens.fonts.display,
-    color: themeTokens.colors.inkPrimary,
     fontSize: 20,
     fontWeight: '700',
   },
@@ -224,7 +287,6 @@ const styles = StyleSheet.create({
     width: themeTokens.touchTargetMin,
     height: themeTokens.touchTargetMin,
     borderRadius: themeTokens.radius.pill,
-    backgroundColor: themeTokens.colors.sandPill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -236,14 +298,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: themeTokens.colors.cardCream,
     borderWidth: 1,
-    borderColor: themeTokens.colors.borderWarm,
     borderRadius: themeTokens.radius.tile,
     paddingHorizontal: 16,
   },
   actionText: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -256,7 +315,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   moveLabel: {
-    color: themeTokens.colors.inkSecondary,
     fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
@@ -271,20 +329,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.sandPill,
     borderRadius: themeTokens.radius.pill,
     paddingHorizontal: 14,
   },
-  projectPillSelected: {
-    backgroundColor: themeTokens.colors.olivePillDark,
-  },
   projectPillText: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
     fontWeight: '700',
-  },
-  projectPillTextSelected: {
-    color: themeTokens.colors.inkOnDark,
   },
   deleteRow: {
     minHeight: themeTokens.touchTargetMin,
@@ -292,13 +342,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: themeTokens.colors.cardCream,
     borderWidth: 1,
-    borderColor: themeTokens.colors.borderWarm,
     borderRadius: themeTokens.radius.pill,
   },
   deleteText: {
-    color: themeTokens.colors.danger,
     fontSize: 14,
     fontWeight: '700',
   },

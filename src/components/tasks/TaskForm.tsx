@@ -29,6 +29,7 @@ import {
   View,
 } from 'react-native';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
+import { RecurrencePicker } from '@/components/tasks/RecurrencePicker';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { ProjectRecord, TagRecord } from '@/db/types';
 import { tagRepo } from '@/repositories';
@@ -45,6 +46,8 @@ import {
 export interface TaskFormRelations {
   projectId: string;
   tagIds: string[];
+  repeatRule: string | null;
+  repeatEndAt: number | null;
 }
 
 interface TaskFormProps {
@@ -52,6 +55,8 @@ interface TaskFormProps {
   initialValues?: Partial<TaskFormValues>;
   initialProjectId?: string;
   initialTagIds?: string[];
+  initialRepeatRule?: string | null;
+  initialRepeatEndAt?: number | null;
   projects: ProjectRecord[];
   tags: TagRecord[];
   isSubtask?: boolean;
@@ -65,6 +70,8 @@ export function TaskForm({
   initialValues,
   initialProjectId = DEFAULT_INBOX_PROJECT_ID,
   initialTagIds = [],
+  initialRepeatRule = null,
+  initialRepeatEndAt = null,
   projects,
   tags,
   isSubtask = false,
@@ -75,6 +82,8 @@ export function TaskForm({
   const [pickerMode, setPickerMode] = useState<'date' | 'time' | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(initialTagIds);
+  const [repeatRule, setRepeatRule] = useState<string | null>(initialRepeatRule);
+  const [repeatEndAt, setRepeatEndAt] = useState<number | null>(initialRepeatEndAt);
   const [showQuickTag, setShowQuickTag] = useState(false);
   const [quickTagName, setQuickTagName] = useState('');
   const [quickTagError, setQuickTagError] = useState<string | null>(null);
@@ -177,6 +186,8 @@ export function TaskForm({
     onSubmit(values, {
       projectId: selectedProjectId,
       tagIds: selectedTagIds,
+      repeatRule,
+      repeatEndAt,
     });
   });
 
@@ -464,6 +475,17 @@ export function TaskForm({
             </View>
           ) : null}
         </View>
+
+        {!isSubtask ? (
+          <RecurrencePicker
+            repeatRule={repeatRule}
+            repeatEndAt={repeatEndAt}
+            onChange={(rule, endAt) => {
+              setRepeatRule(rule);
+              setRepeatEndAt(endAt);
+            }}
+          />
+        ) : null}
 
         <View style={styles.section}>
           <Text style={styles.fieldLabel}>Priority</Text>

@@ -2,6 +2,7 @@ import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { TaskRecord } from '@/db/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import type { TaskBadges } from '@/hooks/use-organization';
+import { formatRecurrenceSummary } from '@/services/recurrence-service';
 import { themeTokens } from '@/theme/tokens';
 import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
 import { resolveTaskCardTheme } from '@/utils/task-theme';
@@ -13,6 +14,7 @@ import {
   Folder,
   GitBranch,
   Pin,
+  Repeat,
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
@@ -33,10 +35,13 @@ interface TaskCardProps {
   referenceMs: number;
   badges?: TaskBadges;
   hideProjectBadge?: boolean;
+  selectionMode?: boolean;
+  isSelected?: boolean;
   onPress: (task: TaskRecord) => void;
   onLongPress?: (task: TaskRecord) => void;
   onToggleDone: (task: TaskRecord) => void;
   onDelete: (task: TaskRecord) => void;
+  onToggleSelect?: (task: TaskRecord) => void;
 }
 
 export function TaskCard({
@@ -44,10 +49,13 @@ export function TaskCard({
   referenceMs,
   badges,
   hideProjectBadge = false,
+  selectionMode = false,
+  isSelected = false,
   onPress,
   onLongPress,
   onToggleDone,
   onDelete,
+  onToggleSelect,
 }: TaskCardProps) {
   const swipeableRef = useRef<SwipeableMethods | null>(null);
   const theme = useAppTheme();
@@ -67,14 +75,19 @@ export function TaskCard({
   }));
 
   const handleToggle = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onToggleDone(task);
   };
 
   const handleLongPress = () => {
     if (!onLongPress) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     onLongPress(task);
+  };
+
+  const handleToggleSelect = () => {
+    Haptics.selectionAsync().catch(() => {});
+    onToggleSelect?.(task);
   };
 
   const handleSwipeOpen = (direction: 'left' | 'right') => {
@@ -82,7 +95,7 @@ export function TaskCard({
     if (direction === 'left') {
       handleToggle();
     } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => { });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
       onDelete(task);
     }
   };
@@ -120,12 +133,169 @@ export function TaskCard({
   const visibleTags = badges?.tags.slice(0, 2) ?? [];
   const hasSubtasks = (badges?.subtaskTotal ?? 0) > 0;
   const hasChecklist = (badges?.checklistTotal ?? 0) > 0;
-  const hasBadgesRow = showProject || visibleTags.length > 0 || hasSubtasks || hasChecklist;
+  const hasRepeat = Boolean(task.repeatRule);
+  const hasBadgesRow =
+    showProject ||
+    visibleTags.length > 0 ||
+    hasSubtasks ||
+    hasChecklist ||
+    hasRepeat;
 
   const chipBg =
     !theme.isDark && (cardTheme.tone === 'cream' || cardTheme.tone === 'mint')
       ? 'rgba(26, 30, 23, 0.1)'
       : 'rgba(244, 242, 232, 0.16)';
+
+  if (selectionMode) {
+    return (
+      <Animated.View layout={LinearTransition.springify().damping(18).stiffness(180)} style={styles.swipeContainer}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: cardTheme.cardBg,
+              borderWidth: 2.5,
+              borderColor: isSelected ? theme.colors.accent : 'transparent',
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={isSelected ? `Deselect ${task.title}` : `Select ${task.title}`}
+            accessibilityState={{ checked: isSelected }}
+            onPress={handleToggleSelect}
+            style={styles.checkboxHitTarget}
+          >
+            <View
+              style={[
+                styles.checkboxVisual,
+                {
+                  borderColor: isSelected ? theme.colors.accent : cardTheme.checkboxBorder,
+                  backgroundColor: isSelected ? theme.colors.accent : undefined,
+                },
+              ]}
+            >
+              {isSelected ? (
+                <Check color={theme.colors.inkOnAccent} size={14} strokeWidth={2.6} />
+              ) : null}
+            </View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Select ${task.title}`}
+            onPress={handleToggleSelect}
+            style={styles.bodyHitTarget}
+          >
+            <Animated.View style={[styles.bodyRow, contentAnimatedStyle]}>
+              <View style={styles.textColumn}>
+                <View style={styles.eyebrowRow}>
+                  {task.isPinned ? (
+                    <Pin color={cardTheme.eyebrowColor} size={11} strokeWidth={2.2} />
+                  ) : (
+                    <Clock3 color={cardTheme.eyebrowColor} size={11} strokeWidth={2.2} />
+                  )}
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.eyebrowText, { color: cardTheme.eyebrowColor }]}
+                  >
+                    {cardTheme.eyebrowLabel}
+                  </Text>
+                </View>
+
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.title,
+                    isDone && styles.titleDone,
+                    { color: cardTheme.titleColor },
+                  ]}
+                >
+                  {task.title}
+                </Text>
+
+                {task.notes ? (
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.notesPreview, { color: cardTheme.notesColor }]}
+                  >
+                    {task.notes}
+                  </Text>
+                ) : null}
+
+                {hasBadgesRow ? (
+                  <View style={styles.badgesRow}>
+                    {showProject && badges?.project ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Folder color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {badges.project.name}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {task.repeatRule ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Repeat color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {formatRecurrenceSummary(task.repeatRule)}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasSubtasks && badges ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <GitBranch color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
+                          {badges.subtaskDone}/{badges.subtaskTotal}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasChecklist && badges ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <CheckSquare color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
+                          {badges.checklistDone}/{badges.checklistTotal}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {visibleTags.map((tag) => (
+                      <View key={tag.id} style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {tag.name}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={[styles.pillBadge, { backgroundColor: cardTheme.badgeBg }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.pillText, { color: cardTheme.badgeTextColor }]}
+                >
+                  {pillLabel}
+                </Text>
+              </View>
+            </Animated.View>
+          </Pressable>
+        </View>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View layout={LinearTransition.springify().damping(18).stiffness(180)}>
@@ -220,6 +390,18 @@ export function TaskCard({
                           style={[styles.metaChipText, { color: cardTheme.titleColor }]}
                         >
                           {badges.project.name}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {task.repeatRule ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Repeat color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {formatRecurrenceSummary(task.repeatRule)}
                         </Text>
                       </View>
                     ) : null}

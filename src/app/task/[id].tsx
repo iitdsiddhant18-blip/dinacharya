@@ -46,6 +46,8 @@ export default function EditTaskScreen() {
       dueAt: values.dueAt,
       hasTime: values.hasTime,
       isPinned: values.isPinned,
+      repeatRule: relations.repeatRule,
+      repeatEndAt: relations.repeatEndAt,
     });
     tagRepo.setTaskTags(task.id, relations.tagIds);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -106,6 +108,8 @@ export default function EditTaskScreen() {
             mode="edit"
             initialProjectId={task.projectId}
             initialTagIds={taskTags.map((t) => t.id)}
+            initialRepeatRule={task.repeatRule}
+            initialRepeatEndAt={task.repeatEndAt}
             projects={projects}
             tags={allTags}
             isSubtask={task.parentId !== null}
