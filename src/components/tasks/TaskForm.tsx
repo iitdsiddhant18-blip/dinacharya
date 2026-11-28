@@ -4,7 +4,9 @@ import DateTimePicker, {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { addDays, format } from 'date-fns';
 import {
+  ArrowRight,
   Calendar,
+  Check,
   Clock3,
   Flag,
   Pin,
@@ -12,7 +14,7 @@ import {
   X,
 } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -24,7 +26,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { MAX_TASK_TITLE_LENGTH } from '@/repositories/task-repo';
 import { themeTokens } from '@/theme/tokens';
 import {
@@ -53,7 +54,6 @@ export function TaskForm({
     control,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
@@ -67,13 +67,13 @@ export function TaskForm({
     },
   });
 
-  const dueAt = watch('dueAt');
-  const hasTime = watch('hasTime');
-  const priority = watch('priority');
-  const isPinned = watch('isPinned');
-  const titleValue = watch('title') ?? '';
+  const [dueAt, hasTime, priority, isPinned, titleValue] = useWatch({
+    control,
+    name: ['dueAt', 'hasTime', 'priority', 'isPinned', 'title'],
+  });
 
-  const currentDueDate = dueAt !== null ? new Date(dueAt) : new Date();
+  const safeTitle = titleValue ?? '';
+  const currentDueDate = dueAt !== null && dueAt !== undefined ? new Date(dueAt) : new Date();
 
   const applyQuickDate = (target: Date | null) => {
     if (target === null) {
@@ -82,11 +82,14 @@ export function TaskForm({
       return;
     }
     const existingTime = dueAt !== null && hasTime ? new Date(dueAt) : null;
-    const nextDueAt = buildDueTimestamp(target, existingTime, hasTime);
+    const nextDueAt = buildDueTimestamp(target, existingTime, Boolean(hasTime));
     setValue('dueAt', nextDueAt, { shouldValidate: true });
   };
 
-  const handlePickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+  const handlePickerChange = (
+    event: DateTimePickerEvent,
+    selectedDate?: Date
+  ) => {
     const activeMode = pickerMode;
     if (Platform.OS === 'android') {
       setPickerMode(null);
@@ -97,9 +100,11 @@ export function TaskForm({
 
     if (activeMode === 'date') {
       const existingTime = dueAt !== null && hasTime ? new Date(dueAt) : null;
-      setValue('dueAt', buildDueTimestamp(selectedDate, existingTime, hasTime), {
-        shouldValidate: true,
-      });
+      setValue(
+        'dueAt',
+        buildDueTimestamp(selectedDate, existingTime, Boolean(hasTime)),
+        { shouldValidate: true }
+      );
     } else {
       const baseDate = dueAt !== null ? new Date(dueAt) : new Date();
       setValue('dueAt', buildDueTimestamp(baseDate, selectedDate, true), {
@@ -110,7 +115,7 @@ export function TaskForm({
   };
 
   const clearTime = () => {
-    if (dueAt === null) return;
+    if (dueAt === null || dueAt === undefined) return;
     setValue('dueAt', buildDueTimestamp(new Date(dueAt), null, false), {
       shouldValidate: true,
     });
@@ -127,8 +132,8 @@ export function TaskForm({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <GlassCard style={styles.sectionCard}>
-          <Text style={styles.fieldLabel}>Task Title</Text>
+        <View style={styles.section}>
+          <Text style={styles.fieldLabel}>Task name</Text>
           <Controller
             control={control}
             name="title"
@@ -140,7 +145,7 @@ export function TaskForm({
                 onBlur={onBlur}
                 onChangeText={onChange}
                 placeholder="What needs to get done?"
-                placeholderTextColor={themeTokens.colors.textSecondary}
+                placeholderTextColor={themeTokens.colors.inkSecondary}
                 returnKeyType="done"
                 style={styles.titleInput}
                 value={value}
@@ -154,11 +159,13 @@ export function TaskForm({
               <Text style={styles.helperText}>Required</Text>
             )}
             <Text style={styles.helperText}>
-              {titleValue.length}/{MAX_TASK_TITLE_LENGTH}
+              {safeTitle.length}/{MAX_TASK_TITLE_LENGTH}
             </Text>
           </View>
+        </View>
 
-          <Text style={[styles.fieldLabel, styles.spacedLabel]}>Notes</Text>
+        <View style={styles.section}>
+          <Text style={styles.fieldLabel}>Description</Text>
           <Controller
             control={control}
             name="notes"
@@ -169,30 +176,29 @@ export function TaskForm({
                 numberOfLines={4}
                 onBlur={onBlur}
                 onChangeText={onChange}
-                placeholder="Add details, links, or checklist notes..."
-                placeholderTextColor={themeTokens.colors.textSecondary}
+                placeholder="Add details, links, or notes..."
+                placeholderTextColor={themeTokens.colors.inkSecondary}
                 style={styles.notesInput}
                 textAlignVertical="top"
-                value={value ?? ''}
+                value={value}
               />
             )}
           />
           {errors.notes ? (
             <Text style={styles.errorText}>{errors.notes.message}</Text>
           ) : null}
-        </GlassCard>
+        </View>
 
-        <GlassCard style={styles.sectionCard}>
+        <View style={styles.section}>
           <Text style={styles.fieldLabel}>Schedule</Text>
-
-          <View style={styles.chipRow}>
+          <View style={styles.pillRow}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="No due date"
               onPress={() => applyQuickDate(null)}
-              style={[styles.chip, dueAt === null && styles.chipActive]}
+              style={[styles.sandPill, dueAt === null && styles.pillActiveDark]}
             >
-              <Text style={[styles.chipText, dueAt === null && styles.chipTextActive]}>
+              <Text style={[styles.pillText, dueAt === null && styles.pillTextOnDark]}>
                 No Date
               </Text>
             </Pressable>
@@ -201,65 +207,71 @@ export function TaskForm({
               accessibilityRole="button"
               accessibilityLabel="Due today"
               onPress={() => applyQuickDate(new Date())}
-              style={styles.chip}
+              style={styles.sandPill}
             >
-              <Text style={styles.chipText}>Today</Text>
+              <Text style={styles.pillText}>Today</Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Due tomorrow"
               onPress={() => applyQuickDate(addDays(new Date(), 1))}
-              style={styles.chip}
+              style={styles.sandPill}
             >
-              <Text style={styles.chipText}>Tomorrow</Text>
+              <Text style={styles.pillText}>Tomorrow</Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Pick custom due date"
               onPress={() => setPickerMode('date')}
-              style={[styles.chip, dueAt !== null && styles.chipActive]}
+              style={[styles.sandPill, dueAt !== null && styles.pillActiveDark]}
             >
               <Calendar
                 size={14}
                 strokeWidth={2}
-                color={dueAt !== null ? themeTokens.colors.textOnDark : themeTokens.colors.accentPrimary}
+                color={
+                  dueAt !== null
+                    ? themeTokens.colors.inkOnDark
+                    : themeTokens.colors.inkPrimary
+                }
               />
-              <Text style={[styles.chipText, dueAt !== null && styles.chipTextActive]}>
-                {dueAt !== null ? format(new Date(dueAt), 'dd MMM yyyy') : 'Pick Date'}
+              <Text style={[styles.pillText, dueAt !== null && styles.pillTextOnDark]}>
+                {dueAt !== null
+                  ? format(new Date(dueAt), 'dd MMM yyyy')
+                  : 'Pick Date'}
               </Text>
             </Pressable>
           </View>
+        </View>
 
+        <View style={styles.section}>
+          <Text style={styles.fieldLabel}>Task time</Text>
           <View style={styles.timeRow}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Set due time"
               onPress={() => setPickerMode('time')}
-              style={[styles.timeButton, hasTime && styles.chipActive]}
+              style={[styles.timePill, hasTime && styles.pillActiveOrange]}
             >
-              <Clock3
-                size={16}
-                strokeWidth={2}
-                color={hasTime ? themeTokens.colors.textOnDark : themeTokens.colors.accentPrimary}
-              />
-              <Text style={[styles.chipText, hasTime && styles.chipTextActive]}>
+              <Clock3 color={themeTokens.colors.inkPrimary} size={16} strokeWidth={2} />
+              <Text style={styles.pillText}>
                 {hasTime && dueAt !== null
                   ? format(new Date(dueAt), 'h:mm a')
-                  : 'Add Time (All-day)'}
+                  : 'All-day (Add time)'}
               </Text>
             </Pressable>
 
             {hasTime ? (
-              <Pressable
+              <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Clear due time"
+                activeOpacity={0.8}
                 onPress={clearTime}
                 style={styles.clearTimeBtn}
               >
-                <X size={16} color={themeTokens.colors.accentPrimary} strokeWidth={2} />
-              </Pressable>
+                <X color={themeTokens.colors.inkPrimary} size={16} strokeWidth={2.2} />
+              </TouchableOpacity>
             ) : null}
           </View>
 
@@ -276,68 +288,98 @@ export function TaskForm({
                 value={currentDueDate}
               />
               {Platform.OS === 'ios' ? (
-                <Pressable
+                <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Done picking date or time"
+                  activeOpacity={0.8}
                   onPress={() => setPickerMode(null)}
                   style={styles.iosDoneBtn}
                 >
                   <Text style={styles.iosDoneText}>Done</Text>
-                </Pressable>
+                </TouchableOpacity>
               ) : null}
             </View>
           ) : null}
-        </GlassCard>
+        </View>
 
-        <GlassCard style={styles.sectionCard}>
+        <View style={styles.section}>
           <Text style={styles.fieldLabel}>Priority</Text>
-          <View style={styles.chipRow}>
+          <View style={styles.pillRow}>
             {PRIORITY_OPTIONS.map((opt) => {
               const selected = priority === opt.value;
+              const isHighSelected = selected && opt.value === 3;
               return (
                 <Pressable
                   key={opt.value}
                   accessibilityRole="radio"
                   accessibilityLabel={`Priority ${opt.label}`}
                   accessibilityState={{ selected }}
-                  onPress={() => setValue('priority', opt.value, { shouldValidate: true })}
-                  style={[styles.chip, selected && styles.chipActive]}
+                  onPress={() =>
+                    setValue('priority', opt.value, { shouldValidate: true })
+                  }
+                  style={[
+                    styles.sandPill,
+                    selected &&
+                      (isHighSelected
+                        ? styles.pillActiveOrange
+                        : styles.pillActiveDark),
+                  ]}
                 >
                   <Flag
                     size={14}
                     strokeWidth={2.2}
-                    color={selected ? themeTokens.colors.textOnDark : opt.color}
+                    color={
+                      selected
+                        ? isHighSelected
+                          ? themeTokens.colors.inkPrimary
+                          : themeTokens.colors.inkOnDark
+                        : opt.color
+                    }
                   />
-                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                  <Text
+                    style={[
+                      styles.pillText,
+                      selected && !isHighSelected && styles.pillTextOnDark,
+                    ]}
+                  >
                     {opt.label}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
+        </View>
 
+        <View style={styles.section}>
           <Pressable
             accessibilityRole="switch"
             accessibilityLabel={isPinned ? 'Unpin task from top' : 'Pin task to top'}
-            accessibilityState={{ checked: isPinned }}
-            onPress={() => setValue('isPinned', !isPinned, { shouldValidate: true })}
-            style={[styles.pinToggleRow, isPinned && styles.pinToggleActive]}
+            accessibilityState={{ checked: Boolean(isPinned) }}
+            onPress={() =>
+              setValue('isPinned', !isPinned, { shouldValidate: true })
+            }
+            style={[styles.pinRow, isPinned && styles.pillActiveDark]}
           >
             <View style={styles.pinLabelGroup}>
               <Pin
                 size={16}
                 strokeWidth={2}
-                color={isPinned ? themeTokens.colors.textOnDark : themeTokens.colors.accentPrimary}
+                color={isPinned ? themeTokens.colors.inkOnDark : themeTokens.colors.inkPrimary}
               />
-              <Text style={[styles.pinText, isPinned && styles.chipTextActive]}>
+              <Text style={[styles.pillText, isPinned && styles.pillTextOnDark]}>
                 Pin to top of Today
               </Text>
             </View>
-            <Text style={[styles.pinStatus, isPinned && styles.chipTextActive]}>
+            <Text
+              style={[
+                styles.pinStateText,
+                isPinned && styles.pillTextOnDark,
+              ]}
+            >
               {isPinned ? 'Pinned' : 'Off'}
             </Text>
           </Pressable>
-        </GlassCard>
+        </View>
 
         <View style={styles.actionsStack}>
           <TouchableOpacity
@@ -348,11 +390,18 @@ export function TaskForm({
             onPress={() => {
               handleSubmit(onSubmit)();
             }}
-            style={styles.primaryBtn}
+            style={mode === 'create' ? styles.createCtaBtn : styles.saveCtaBtn}
           >
-            <Text style={styles.primaryBtnText}>
+            <Text style={mode === 'create' ? styles.createCtaText : styles.saveCtaText}>
               {mode === 'create' ? 'Create Task' : 'Save Changes'}
             </Text>
+            {mode === 'create' ? (
+              <View style={styles.arrowBadge}>
+                <ArrowRight color={themeTokens.colors.inkPrimary} size={16} strokeWidth={2.2} />
+              </View>
+            ) : (
+              <Check color={themeTokens.colors.inkOnDark} size={18} strokeWidth={2.4} />
+            )}
           </TouchableOpacity>
 
           {mode === 'edit' && onDelete ? (
@@ -363,7 +412,7 @@ export function TaskForm({
               onPress={onDelete}
               style={styles.deleteBtn}
             >
-              <Trash2 size={18} color={themeTokens.colors.danger} strokeWidth={2} />
+              <Trash2 color={themeTokens.colors.danger} size={17} strokeWidth={2} />
               <Text style={styles.deleteBtnText}>Move to Trash</Text>
             </TouchableOpacity>
           ) : null}
@@ -379,41 +428,41 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: themeTokens.spacing.screenHorizontal,
-    paddingTop: themeTokens.spacing.md,
+    paddingTop: themeTokens.spacing.sm,
     paddingBottom: 48,
-    gap: themeTokens.spacing.lg,
+    gap: 22,
   },
-  sectionCard: {
+  section: {
     gap: 10,
   },
   fieldLabel: {
-    color: themeTokens.colors.textSecondary,
-    fontSize: 12,
+    color: themeTokens.colors.inkSecondary,
+    fontSize: 13,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  spacedLabel: {
-    marginTop: 8,
   },
   titleInput: {
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.cardCream,
+    borderWidth: 1,
+    borderColor: themeTokens.colors.borderWarm,
     borderRadius: themeTokens.radius.tile,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 14,
-    fontSize: 16,
-    fontWeight: '600',
-    color: themeTokens.colors.textPrimary,
-    minHeight: 50,
+    fontFamily: themeTokens.fonts.display,
+    fontSize: 22,
+    fontWeight: '700',
+    color: themeTokens.colors.inkPrimary,
+    minHeight: 56,
   },
   notesInput: {
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.cardCream,
+    borderWidth: 1,
+    borderColor: themeTokens.colors.borderWarm,
     borderRadius: themeTokens.radius.tile,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     fontSize: 14,
-    lineHeight: 20,
-    color: themeTokens.colors.textPrimary,
+    lineHeight: 21,
+    color: themeTokens.colors.inkPrimary,
     minHeight: 104,
   },
   helperRow: {
@@ -422,7 +471,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   helperText: {
-    color: themeTokens.colors.textSecondary,
+    color: themeTokens.colors.inkSecondary,
     fontSize: 12,
   },
   errorText: {
@@ -430,61 +479,65 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  chipRow: {
+  pillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
-  chip: {
-    minHeight: 42,
+  sandPill: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.sandPill,
     borderRadius: themeTokens.radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
-  chipActive: {
-    backgroundColor: themeTokens.colors.accentPrimary,
+  pillActiveDark: {
+    backgroundColor: themeTokens.colors.olivePillDark,
   },
-  chipText: {
-    color: themeTokens.colors.textPrimary,
+  pillActiveOrange: {
+    backgroundColor: themeTokens.colors.accentOrange,
+  },
+  pillText: {
+    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  chipTextActive: {
-    color: themeTokens.colors.textOnDark,
+  pillTextOnDark: {
+    color: themeTokens.colors.inkOnDark,
   },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
+    gap: 10,
   },
-  timeButton: {
+  timePill: {
     flex: 1,
     minHeight: themeTokens.touchTargetMin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: themeTokens.colors.surfacePure,
-    borderRadius: themeTokens.radius.tile,
-    paddingHorizontal: 14,
+    backgroundColor: themeTokens.colors.sandPill,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 16,
   },
   clearTimeBtn: {
     width: themeTokens.touchTargetMin,
     height: themeTokens.touchTargetMin,
-    borderRadius: themeTokens.radius.tile,
-    backgroundColor: themeTokens.colors.surfacePure,
+    borderRadius: themeTokens.radius.pill,
+    backgroundColor: themeTokens.colors.sandPill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pickerContainer: {
     marginTop: 8,
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.cardCream,
     borderRadius: themeTokens.radius.tile,
+    borderWidth: 1,
+    borderColor: themeTokens.colors.borderWarm,
     overflow: 'hidden',
   },
   iosDoneBtn: {
@@ -492,51 +545,70 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   iosDoneText: {
-    color: themeTokens.colors.accentPrimary,
-    fontWeight: '600',
+    color: themeTokens.colors.inkPrimary,
+    fontWeight: '700',
   },
-  pinToggleRow: {
-    marginTop: 6,
-    minHeight: themeTokens.touchTargetMin,
+  pinRow: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: themeTokens.colors.surfacePure,
-    borderRadius: themeTokens.radius.tile,
-    paddingHorizontal: 14,
-  },
-  pinToggleActive: {
-    backgroundColor: themeTokens.colors.accentSecondary,
+    backgroundColor: themeTokens.colors.sandPill,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 18,
   },
   pinLabelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  pinText: {
-    color: themeTokens.colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  pinStatus: {
-    color: themeTokens.colors.textSecondary,
+  pinStateText: {
+    color: themeTokens.colors.inkSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   actionsStack: {
+    marginTop: 4,
     gap: 12,
   },
-  primaryBtn: {
-    minHeight: 54,
-    backgroundColor: themeTokens.colors.accentPrimary,
+  createCtaBtn: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: themeTokens.colors.accentOrange,
     borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 24,
+  },
+  createCtaText: {
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  arrowBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: themeTokens.colors.inkPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryBtnText: {
-    color: themeTokens.colors.textOnDark,
+  saveCtaBtn: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: themeTokens.colors.olivePillDark,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 24,
+  },
+  saveCtaText: {
+    color: themeTokens.colors.inkOnDark,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   deleteBtn: {
     minHeight: themeTokens.touchTargetMin,
@@ -544,14 +616,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: themeTokens.colors.surfaceGlass,
+    backgroundColor: themeTokens.colors.cardCream,
     borderWidth: 1,
-    borderColor: themeTokens.colors.glassBorder,
+    borderColor: themeTokens.colors.borderWarm,
     borderRadius: themeTokens.radius.pill,
   },
   deleteBtnText: {
     color: themeTokens.colors.danger,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

@@ -15,7 +15,7 @@ Read `DINACHARYA_PROJECT_PLAN.md` and `DESIGN_SYSTEM.md` in the repository root 
    Always install Expo-compatible packages with `npx expo install <pkg>` so versions match Expo SDK 58.
    Never install web-only DOM libraries such as `lenis`.
 5. **Visual consistency:**
-   Follow `DESIGN_SYSTEM.md` (Misty Sage Glass palette, frosted cards, floating `#0D3B37` pill dock, 48dp touch targets, multi-screen separation). Never cram unrelated modules onto one screen.
+   Follow `DESIGN_SYSTEM.md` (Botanical Olive & Warm Cream palette, opaque earthy cards, pebble-sand pills, tangerine `#FF5D22` accents, `#3E4539` floating dock, 48dp touch targets, multi-screen separation). Never use callback-form `style={({ pressed }) => ...}` props on `Pressable`, and never cram unrelated modules onto one screen.
 6. **Scope discipline:**
    Execute only the active sub-phase prompt. Do not modify files outside the prompt's explicit file list, and never report completion while any verification check or test fails.
 7. **Secrets & signing hygiene:**

@@ -1,13 +1,14 @@
 import { FlashList } from '@shopify/flash-list';
 import { format } from 'date-fns';
 import { router, useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { CheckCircle2, Clock3, Inbox, Plus } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TaskCard } from '@/components/tasks/TaskCard';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
+import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
 import type { TaskRecord } from '@/db/types';
 import { useTaskViews } from '@/hooks/use-tasks';
@@ -45,7 +46,11 @@ export default function TodayScreen() {
   const nowDate = new Date(nowMs);
 
   const visibleTasks =
-    activeScope === 'today' ? today : activeScope === 'overdue' ? overdue : completed;
+    activeScope === 'today'
+      ? today
+      : activeScope === 'overdue'
+        ? overdue
+        : completed;
 
   const handleOpenTask = (task: TaskRecord) => {
     router.push({ pathname: '/task/[id]', params: { id: task.id } });
@@ -68,35 +73,37 @@ export default function TodayScreen() {
     <View style={styles.headerBlock}>
       <View>
         <Text style={styles.greeting}>{getTimeGreeting(nowDate)}</Text>
-        <Text style={styles.dateSubtitle}>Today is {format(nowDate, 'dd MMMM yyyy')}</Text>
+        <Text style={styles.dateSubtitle}>
+          {format(nowDate, 'EEEE, dd MMMM yyyy')}
+        </Text>
       </View>
 
       <View style={styles.statsRow}>
-        <GlassCard style={styles.statCard}>
+        <SurfaceCard style={styles.statCard} tone="mint">
           <View style={styles.statTop}>
-            <Text style={styles.statLabel}>Today</Text>
-            <CheckCircle2 size={18} color={themeTokens.colors.accentPrimary} strokeWidth={1.9} />
+            <Text style={styles.statLabelLight}>Today</Text>
+            <CheckCircle2 color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2} />
           </View>
-          <Text style={styles.statValue}>{counts.today}</Text>
-          <Text style={styles.statHint}>Open tasks</Text>
-        </GlassCard>
+          <Text style={styles.statValueLight}>{counts.today}</Text>
+          <Text style={styles.statHintLight}>Open tasks</Text>
+        </SurfaceCard>
 
-        <GlassCard style={styles.statCard}>
+        <SurfaceCard style={styles.statCard} tone="taupe">
           <View style={styles.statTop}>
-            <Text style={styles.statLabel}>Overdue</Text>
+            <Text style={styles.statLabelDark}>Overdue</Text>
             <Clock3
-              size={18}
-              strokeWidth={1.9}
               color={
                 counts.overdue > 0
-                  ? themeTokens.colors.accentCoral
-                  : themeTokens.colors.accentPrimary
+                  ? themeTokens.colors.accentOrange
+                  : themeTokens.colors.inkOnDark
               }
+              size={18}
+              strokeWidth={2}
             />
           </View>
-          <Text style={styles.statValue}>{counts.overdue}</Text>
-          <Text style={styles.statHint}>Needs attention</Text>
-        </GlassCard>
+          <Text style={styles.statValueDark}>{counts.overdue}</Text>
+          <Text style={styles.statHintDark}>Needs attention</Text>
+        </SurfaceCard>
       </View>
 
       <View style={styles.scopeRow}>
@@ -117,7 +124,7 @@ export default function TodayScreen() {
               onPress={() => setActiveScope(scope.key)}
               style={[styles.scopePill, active && styles.scopePillActive]}
             >
-              <Text style={[styles.scopeText, active && styles.scopeTextActive]}>
+              <Text style={styles.scopeText}>
                 {scope.label} ({badgeCount})
               </Text>
             </Pressable>
@@ -128,9 +135,9 @@ export default function TodayScreen() {
   );
 
   const emptyState = (
-    <GlassCard style={styles.emptyCard}>
+    <SurfaceCard style={styles.emptyCard} tone="cream">
       <View style={styles.emptyIconCircle}>
-        <Inbox size={22} color={themeTokens.colors.accentPrimary} strokeWidth={1.8} />
+        <Inbox color={themeTokens.colors.inkPrimary} size={22} strokeWidth={1.9} />
       </View>
       <Text style={styles.emptyTitle}>
         {activeScope === 'today'
@@ -141,7 +148,7 @@ export default function TodayScreen() {
       </Text>
       <Text style={styles.emptySubtitle}>
         {activeScope === 'today'
-          ? 'Tap the button below to add your next task. Swipe right to complete, left to delete.'
+          ? 'Tap Add Task below to capture your next item. Swipe right to complete, left to delete.'
           : activeScope === 'overdue'
             ? 'Everything past due is cleared.'
             : 'Completed tasks appear here as you finish them.'}
@@ -154,15 +161,16 @@ export default function TodayScreen() {
           onPress={() => router.push('/task/new')}
           style={styles.emptyCta}
         >
-          <Plus size={18} color={themeTokens.colors.textOnDark} strokeWidth={2.2} />
+          <Plus color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2.4} />
           <Text style={styles.emptyCtaText}>Add Task</Text>
         </TouchableOpacity>
       ) : null}
-    </GlassCard>
+    </SurfaceCard>
   );
 
   return (
-    <ScreenBackground>
+    <ScreenBackground variant="cream">
+      <StatusBar style="dark" />
       <SafeAreaView edges={['top']} style={styles.safe}>
         <FlashList
           data={visibleTasks}
@@ -191,7 +199,7 @@ export default function TodayScreen() {
           onPress={() => router.push('/task/new')}
           style={[styles.fab, { bottom: fabBottom }]}
         >
-          <Plus size={24} color={themeTokens.colors.textOnDark} strokeWidth={2.4} />
+          <Plus color={themeTokens.colors.inkPrimary} size={26} strokeWidth={2.5} />
         </TouchableOpacity>
       </SafeAreaView>
     </ScreenBackground>
@@ -205,21 +213,22 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: themeTokens.spacing.screenHorizontal,
     paddingTop: themeTokens.spacing.lg,
-    paddingBottom: 176,
+    paddingBottom: themeTokens.spacing.dockClearance,
   },
   headerBlock: {
     gap: themeTokens.spacing.lg,
     marginBottom: themeTokens.spacing.lg,
   },
   greeting: {
-    color: themeTokens.colors.textOnDark,
-    fontSize: 26,
-    fontWeight: '600',
-    letterSpacing: -0.4,
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 30,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   dateSubtitle: {
     marginTop: 4,
-    color: themeTokens.colors.textOnDarkMuted,
+    color: themeTokens.colors.inkSecondary,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -236,68 +245,86 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  statLabel: {
-    color: themeTokens.colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  statValue: {
-    marginTop: 10,
-    color: themeTokens.colors.textPrimary,
-    fontSize: 24,
+  statLabelLight: {
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 13,
     fontWeight: '700',
   },
-  statHint: {
+  statValueLight: {
+    fontFamily: themeTokens.fonts.display,
+    marginTop: 10,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 28,
+    fontWeight: '700',
+  },
+  statHintLight: {
     marginTop: 2,
-    color: themeTokens.colors.textSecondary,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 12,
+    opacity: 0.78,
+  },
+  statLabelDark: {
+    color: themeTokens.colors.inkOnDark,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  statValueDark: {
+    fontFamily: themeTokens.fonts.display,
+    marginTop: 10,
+    color: themeTokens.colors.inkOnDark,
+    fontSize: 28,
+    fontWeight: '700',
+  },
+  statHintDark: {
+    marginTop: 2,
+    color: themeTokens.colors.inkOnDarkMuted,
     fontSize: 12,
   },
   scopeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   scopePill: {
     minHeight: 42,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     borderRadius: themeTokens.radius.pill,
-    backgroundColor: themeTokens.colors.surfaceGlassSubtle,
-    borderWidth: 1,
-    borderColor: themeTokens.colors.glassBorder,
+    backgroundColor: themeTokens.colors.sandPill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scopePillActive: {
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.accentOrange,
   },
   scopeText: {
-    color: themeTokens.colors.textOnDark,
+    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
-    fontWeight: '600',
-  },
-  scopeTextActive: {
-    color: themeTokens.colors.accentPrimary,
+    fontWeight: '700',
   },
   emptyCard: {
     alignItems: 'center',
     paddingVertical: 28,
+    borderWidth: 1,
+    borderColor: themeTokens.colors.borderWarm,
     gap: 8,
   },
   emptyIconCircle: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.sandPill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyTitle: {
     marginTop: 6,
-    color: themeTokens.colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '600',
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 18,
+    fontWeight: '700',
   },
   emptySubtitle: {
-    color: themeTokens.colors.textSecondary,
+    color: themeTokens.colors.inkSecondary,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
@@ -308,30 +335,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.accentPrimary,
+    backgroundColor: themeTokens.colors.accentOrange,
     borderRadius: themeTokens.radius.pill,
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
   },
   emptyCtaText: {
-    color: themeTokens.colors.textOnDark,
+    color: themeTokens.colors.inkPrimary,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   fab: {
     position: 'absolute',
     right: themeTokens.spacing.screenHorizontal,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: themeTokens.colors.accentPrimary,
-    borderWidth: 1,
-    borderColor: themeTokens.colors.glassBorder,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: themeTokens.colors.accentOrange,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#051A18',
+    shadowColor: '#121510',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 14,
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
     elevation: 10,
   },
 });

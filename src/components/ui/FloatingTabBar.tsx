@@ -5,7 +5,7 @@ import {
   CalendarRange,
   CheckCircle2,
   Flame,
-  SlidersHorizontal,
+  LayoutGrid,
 } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -20,13 +20,17 @@ const TAB_CONFIG: Record<
   }
 > = {
   today: { label: 'Today', Icon: CheckCircle2 },
-  upcoming: { label: 'Upcoming', Icon: CalendarRange },
+  upcoming: { label: 'Plan', Icon: CalendarRange },
   calendar: { label: 'Calendar', Icon: CalendarDays },
   habits: { label: 'Habits', Icon: Flame },
-  more: { label: 'More', Icon: SlidersHorizontal },
+  more: { label: 'More', Icon: LayoutGrid },
 };
 
-export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function FloatingTabBar({
+  state,
+  descriptors,
+  navigation,
+}: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, 12) + 8;
 
@@ -41,19 +45,19 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           };
           const IconComponent = config.Icon;
 
-          const onPress = () => {
+          const handlePress = () => {
             const event = navigation.emit({
               type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
             if (!isFocused && !event.defaultPrevented) {
-              void Haptics.selectionAsync();
-              navigation.navigate(route.name, route.params);
+              Haptics.selectionAsync().catch(() => {});
+              navigation.navigate(route.name);
             }
           };
 
-          const onLongPress = () => {
+          const handleLongPress = () => {
             navigation.emit({
               type: 'tabLongPress',
               target: route.key,
@@ -67,14 +71,14 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
               accessibilityLabel={`${config.label} tab`}
               accessibilityState={{ selected: isFocused }}
               activeOpacity={0.82}
-              onPress={onPress}
-              onLongPress={onLongPress}
+              onPress={handlePress}
+              onLongPress={handleLongPress}
               style={isFocused ? styles.activePill : styles.inactiveCircle}
             >
               <IconComponent
+                color={themeTokens.colors.inkPrimary}
                 size={20}
-                color={themeTokens.colors.accentPrimary}
-                strokeWidth={1.9}
+                strokeWidth={2}
               />
               {isFocused ? (
                 <Text numberOfLines={1} style={styles.activeLabel}>
@@ -100,40 +104,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: themeTokens.colors.accentPrimary,
+    backgroundColor: themeTokens.colors.canvasDeep,
     borderRadius: themeTokens.radius.pill,
     height: 64,
     paddingHorizontal: 8,
     width: '100%',
     maxWidth: 420,
-    shadowColor: '#051A18',
+    shadowColor: '#121510',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.28,
-    shadowRadius: 18,
+    shadowRadius: 16,
     elevation: 10,
   },
   activePill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: themeTokens.colors.surfacePure,
+    gap: 7,
+    backgroundColor: themeTokens.colors.accentOrange,
     borderRadius: themeTokens.radius.pill,
     height: 48,
     paddingHorizontal: 16,
-    minWidth: 104,
+    minWidth: 100,
   },
   inactiveCircle: {
     width: 48,
     height: 48,
     borderRadius: themeTokens.radius.pill,
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.cardCream,
     alignItems: 'center',
     justifyContent: 'center',
   },
   activeLabel: {
-    color: themeTokens.colors.accentPrimary,
+    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

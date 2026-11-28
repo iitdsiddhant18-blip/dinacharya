@@ -75,3 +75,17 @@ export function useTaskById(id: string | undefined) {
   const { data = [] } = useLiveQuery(taskQueries.taskById(safeId), [safeId]);
   return safeId ? data[0] : undefined;
 }
+
+export function useWorkspaceSummary() {
+  const { data: activeProjects = [] } = useLiveQuery(taskQueries.activeProjects());
+  const { data: activeHabits = [] } = useLiveQuery(taskQueries.activeHabits());
+  const { data: completedTasks = [] } = useLiveQuery(taskQueries.completedTasks());
+  const { data: trashedTasks = [] } = useLiveQuery(taskQueries.trashedTasks());
+
+  return {
+    projectCount: activeProjects.length,
+    habitCount: activeHabits.length,
+    completedCount: completedTasks.length,
+    trashCount: trashedTasks.length,
+  };
+}

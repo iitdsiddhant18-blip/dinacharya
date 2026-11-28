@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import { ChevronLeft } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,25 +21,27 @@ export default function NewTaskScreen() {
       hasTime: values.hasTime,
       isPinned: values.isPinned,
     });
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
   };
 
   return (
-    <ScreenBackground>
+    <ScreenBackground variant="cream">
+      <StatusBar style="dark" />
       <SafeAreaView edges={['top']} style={styles.safe}>
         <View style={styles.header}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            activeOpacity={0.8}
-            onPress={() => router.back()}
-            style={styles.backBtn}
-          >
-            <ArrowLeft size={20} color={themeTokens.colors.textOnDark} strokeWidth={2} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>New Task</Text>
-          <View style={styles.spacer} />
+          <View style={styles.headerLeft}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              activeOpacity={0.8}
+              onPress={() => router.back()}
+              style={styles.backBtn}
+            >
+              <ChevronLeft color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>New Task</Text>
+          </View>
         </View>
 
         <TaskForm mode="create" onSubmit={handleCreate} />
@@ -58,22 +61,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: themeTokens.spacing.screenHorizontal,
     paddingVertical: themeTokens.spacing.md,
   },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   backBtn: {
     width: themeTokens.touchTargetMin,
     height: themeTokens.touchTargetMin,
     borderRadius: themeTokens.radius.pill,
-    backgroundColor: themeTokens.colors.surfaceGlassSubtle,
-    borderWidth: 1,
-    borderColor: themeTokens.colors.glassBorder,
+    borderWidth: 1.2,
+    borderColor: themeTokens.colors.inkPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: themeTokens.colors.textOnDark,
-    fontSize: 18,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 16,
     fontWeight: '600',
-  },
-  spacer: {
-    width: themeTokens.touchTargetMin,
   },
 });

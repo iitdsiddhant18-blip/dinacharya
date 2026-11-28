@@ -29,13 +29,12 @@ export function UndoSnackbar() {
   const handleUndo = () => {
     try {
       taskRepo.restore(undoToast.taskId);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } finally {
       clearUndoToast();
     }
   };
 
-  // Sit cleanly above FloatingTabBar (height 64 + bottom offset)
   const bottomPosition = Math.max(insets.bottom, 12) + 84;
 
   return (
@@ -45,13 +44,13 @@ export function UndoSnackbar() {
           Deleted “{undoToast.title}”
         </Text>
         <TouchableOpacity
-          accessibilityRole="button"
           accessibilityLabel={`Undo deleting ${undoToast.title}`}
+          accessibilityRole="button"
           activeOpacity={0.82}
           onPress={handleUndo}
           style={styles.undoBtn}
         >
-          <RotateCcw size={15} color={themeTokens.colors.accentPrimary} strokeWidth={2} />
+          <RotateCcw color={themeTokens.colors.inkPrimary} size={15} strokeWidth={2.2} />
           <Text style={styles.undoText}>Undo</Text>
         </TouchableOpacity>
       </View>
@@ -75,14 +74,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    backgroundColor: themeTokens.colors.accentSecondary,
+    backgroundColor: themeTokens.colors.canvasDeep,
     borderRadius: themeTokens.radius.pill,
-    borderWidth: 1,
-    borderColor: themeTokens.colors.glassBorder,
     paddingLeft: 18,
     paddingRight: 8,
     paddingVertical: 6,
-    shadowColor: '#051A18',
+    shadowColor: '#121510',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.25,
     shadowRadius: 12,
@@ -90,24 +87,24 @@ const styles = StyleSheet.create({
   },
   message: {
     flex: 1,
-    color: themeTokens.colors.textOnDark,
+    color: themeTokens.colors.inkOnDark,
     fontSize: 13,
     fontWeight: '500',
   },
   undoBtn: {
     minHeight: 40,
-    minWidth: 78,
+    minWidth: 80,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.surfacePure,
+    backgroundColor: themeTokens.colors.accentOrange,
     borderRadius: themeTokens.radius.pill,
     paddingHorizontal: 14,
   },
   undoText: {
-    color: themeTokens.colors.accentPrimary,
+    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

@@ -50,7 +50,7 @@ check('design_system_tokens_present', () => {
   const filePath = path.join(root, 'DESIGN_SYSTEM.md');
   if (!fs.existsSync(filePath)) throw new Error('DESIGN_SYSTEM.md missing');
   const content = fs.readFileSync(filePath, 'utf8');
-  const required = ['#8FA8A3', '#0D3B37', '#EA6A3B', '48dp x 48dp', '@shopify/flash-list', 'Do NOT install or use `lenis`'];
+  const required = ['#ECE9DD', '#596152', '#74B49B', '#FF5D22', '48dp x 48dp', '@shopify/flash-list', 'Do NOT install or use `lenis`'];
   const missing = required.filter((token) => !content.includes(token));
   if (missing.length > 0) throw new Error(`Missing tokens: ${missing.join(', ')}`);
   return `${required.length}/${required.length} required tokens verified`;

@@ -1,7 +1,7 @@
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import type { ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import migrations from '../../drizzle/migrations';
 import { db } from './client';
 import type * as schema from './schema';
@@ -34,30 +34,10 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
 
   if (activeError) {
     return (
-      <View
-        className="flex-1 items-center justify-center px-6"
-        style={{ backgroundColor: themeTokens.colors.bgGradientBottom }}
-      >
-        <View
-          className="w-full rounded-3xl p-6"
-          style={{
-            backgroundColor: themeTokens.colors.surfaceGlass,
-            borderWidth: 1,
-            borderColor: themeTokens.colors.glassBorder,
-          }}
-        >
-          <Text
-            className="text-lg font-semibold"
-            style={{ color: themeTokens.colors.danger }}
-          >
-            Database initialization failed
-          </Text>
-          <Text
-            className="mt-2 text-sm"
-            style={{ color: themeTokens.colors.textPrimary }}
-          >
-            {activeError.message}
-          </Text>
+      <View style={styles.errorScreen}>
+        <View style={styles.errorCard}>
+          <Text style={styles.errorTitle}>Database initialization failed</Text>
+          <Text style={styles.errorMessage}>{activeError.message}</Text>
         </View>
       </View>
     );
@@ -65,20 +45,51 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
 
   if (!success || !seeded) {
     return (
-      <View
-        className="flex-1 items-center justify-center"
-        style={{ backgroundColor: themeTokens.colors.bgGradientMid }}
-      >
-        <ActivityIndicator size="large" color={themeTokens.colors.textOnDark} />
-        <Text
-          className="mt-3 text-sm font-medium"
-          style={{ color: themeTokens.colors.textOnDark }}
-        >
-          Preparing local database...
-        </Text>
+      <View style={styles.loadingScreen}>
+        <ActivityIndicator color={themeTokens.colors.accentOrange} size="large" />
+        <Text style={styles.loadingText}>Preparing local database...</Text>
       </View>
     );
   }
 
   return <>{children}</>;
 }
+
+const styles = StyleSheet.create({
+  loadingScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: themeTokens.colors.canvasOliveDark,
+    gap: 12,
+  },
+  loadingText: {
+    color: themeTokens.colors.inkOnDark,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  errorScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: themeTokens.colors.canvasOliveDark,
+    paddingHorizontal: 24,
+  },
+  errorCard: {
+    width: '100%',
+    backgroundColor: themeTokens.colors.cardCream,
+    borderRadius: themeTokens.radius.card,
+    padding: 24,
+  },
+  errorTitle: {
+    color: themeTokens.colors.danger,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  errorMessage: {
+    marginTop: 8,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+});

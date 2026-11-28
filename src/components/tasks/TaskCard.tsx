@@ -1,21 +1,15 @@
-import type { TaskRecord } from '@/db/types';
-import { themeTokens } from '@/theme/tokens';
-import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
 import * as Haptics from 'expo-haptics';
 import {
   Check,
   Clock3,
-  FileText,
-  Flag,
   Pin,
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
-  type SwipeableProps,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, {
   LinearTransition,
@@ -23,6 +17,10 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import type { TaskRecord } from '@/db/types';
+import { themeTokens } from '@/theme/tokens';
+import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
+import { resolveTaskCardTheme } from '@/utils/task-theme';
 
 interface TaskCardProps {
   task: TaskRecord;
@@ -41,6 +39,7 @@ export function TaskCard({
 }: TaskCardProps) {
   const swipeableRef = useRef<SwipeableMethods>(null);
   const isDone = task.status === 'done';
+  const cardTheme = resolveTaskCardTheme(task, referenceMs);
   const priorityMeta = getPriorityMeta(task.priority);
   const dueInfo = formatTaskDueLabel(task.dueAt, task.hasTime, referenceMs);
 
@@ -51,62 +50,70 @@ export function TaskCard({
   }, [isDone, completionProgress]);
 
   const contentAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: 1 - completionProgress.value * 0.35,
+    opacity: 1 - completionProgress.value * 0.28,
   }));
 
   const handleToggle = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onToggleDone(task);
   };
 
   const handleSwipeOpen = (direction: 'left' | 'right') => {
     swipeableRef.current?.close();
     if (direction === 'left') {
-      // User swiped right, revealing left complete/reopen action
       handleToggle();
     } else {
-      // User swiped left, revealing right delete action
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
       onDelete(task);
     }
   };
 
-  const renderLeftActions: SwipeableProps['renderLeftActions'] = () => (
+  const renderLeftActions = () => (
     <View style={[styles.swipeAction, styles.completeAction]}>
       {isDone ? (
-        <RotateCcw size={20} color={themeTokens.colors.textOnDark} strokeWidth={2} />
+        <RotateCcw color={themeTokens.colors.inkOnDark} size={20} strokeWidth={2} />
       ) : (
-        <Check size={20} color={themeTokens.colors.textOnDark} strokeWidth={2.2} />
+        <Check color={themeTokens.colors.inkOnDark} size={20} strokeWidth={2.4} />
       )}
       <Text style={styles.swipeLabel}>{isDone ? 'Reopen' : 'Done'}</Text>
     </View>
   );
 
-  const renderRightActions: SwipeableProps['renderRightActions'] = () => (
+  const renderRightActions = () => (
     <View style={[styles.swipeAction, styles.deleteAction]}>
-      <Trash2 size={20} color={themeTokens.colors.textOnDark} strokeWidth={2} />
+      <Trash2 color={themeTokens.colors.inkOnDark} size={20} strokeWidth={2} />
       <Text style={styles.swipeLabel}>Delete</Text>
     </View>
   );
+
+  const pillLabel = dueInfo
+    ? dueInfo.label
+    : task.priority > 0
+      ? priorityMeta.label
+      : isDone
+        ? 'Done'
+        : 'Anytime';
 
   return (
     <Animated.View layout={LinearTransition.springify().damping(18).stiffness(180)}>
       <ReanimatedSwipeable
         ref={swipeableRef}
         containerStyle={styles.swipeContainer}
-        dragOffsetFromLeft={18}
-        dragOffsetFromRight={-18}
         friction={2}
         leftThreshold={56}
         rightThreshold={56}
+        dragOffsetFromLeft={18}
+        dragOffsetFromRight={-18}
         onSwipeableOpen={handleSwipeOpen}
         renderLeftActions={renderLeftActions}
         renderRightActions={renderRightActions}
       >
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: cardTheme.cardBg }]}>
           <Pressable
             accessibilityRole="checkbox"
-            accessibilityLabel={isDone ? `Mark ${task.title} as not done` : `Complete ${task.title}`}
+            accessibilityLabel={
+              isDone ? `Mark ${task.title} as not done` : `Complete ${task.title}`
+            }
             accessibilityState={{ checked: isDone }}
             onPress={handleToggle}
             style={styles.checkboxHitTarget}
@@ -114,12 +121,14 @@ export function TaskCard({
             <View
               style={[
                 styles.checkboxVisual,
-                isDone ? styles.checkboxChecked : null,
-                !isDone && task.priority > 0 ? { borderColor: priorityMeta.color } : null,
+                {
+                  borderColor: cardTheme.checkboxBorder,
+                  backgroundColor: isDone ? cardTheme.checkboxFill : undefined,
+                },
               ]}
             >
               {isDone ? (
-                <Check size={14} color={themeTokens.colors.textOnDark} strokeWidth={2.6} />
+                <Check color={cardTheme.checkboxCheckColor} size={14} strokeWidth={2.6} />
               ) : null}
             </View>
           </Pressable>
@@ -130,65 +139,51 @@ export function TaskCard({
             onPress={() => onPress(task)}
             style={styles.bodyHitTarget}
           >
-            <Animated.View style={[styles.bodyContent, contentAnimatedStyle]}>
-              <View style={styles.titleRow}>
-                <Text numberOfLines={2} style={[styles.title, isDone ? styles.titleDone : null]}>
+            <Animated.View style={[styles.bodyRow, contentAnimatedStyle]}>
+              <View style={styles.textColumn}>
+                <View style={styles.eyebrowRow}>
+                  {task.isPinned ? (
+                    <Pin color={cardTheme.eyebrowColor} size={11} strokeWidth={2.2} />
+                  ) : (
+                    <Clock3 color={cardTheme.eyebrowColor} size={11} strokeWidth={2.2} />
+                  )}
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.eyebrowText, { color: cardTheme.eyebrowColor }]}
+                  >
+                    {cardTheme.eyebrowLabel}
+                  </Text>
+                </View>
+
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.title,
+                    isDone && styles.titleDone,
+                    { color: cardTheme.titleColor },
+                  ]}
+                >
                   {task.title}
                 </Text>
-                {task.isPinned ? (
-                  <Pin size={14} color={themeTokens.colors.accentPrimary} strokeWidth={2} />
+
+                {task.notes ? (
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.notesPreview, { color: cardTheme.notesColor }]}
+                  >
+                    {task.notes}
+                  </Text>
                 ) : null}
               </View>
 
-              {dueInfo || task.priority > 0 || task.notes ? (
-                <View style={styles.metaRow}>
-                  {dueInfo ? (
-                    <View
-                      style={[
-                        styles.metaPill,
-                        !isDone && dueInfo.isOverdue ? styles.overduePill : null,
-                      ]}
-                    >
-                      <Clock3
-                        size={12}
-                        strokeWidth={2}
-                        color={
-                          !isDone && dueInfo.isOverdue
-                            ? themeTokens.colors.textOnDark
-                            : themeTokens.colors.accentPrimary
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.metaText,
-                          !isDone && dueInfo.isOverdue ? styles.overdueText : null,
-                        ]}
-                      >
-                        {dueInfo.label}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {task.priority > 0 ? (
-                    <View style={styles.metaPill}>
-                      <Flag size={12} strokeWidth={2.2} color={priorityMeta.color} />
-                      <Text style={[styles.metaText, { color: priorityMeta.color }]}>
-                        {priorityMeta.label}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {task.notes ? (
-                    <View style={styles.notesIndicator}>
-                      <FileText
-                        size={13}
-                        color={themeTokens.colors.textSecondary}
-                        strokeWidth={1.8}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
+              <View style={[styles.pillBadge, { backgroundColor: cardTheme.badgeBg }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.pillText, { color: cardTheme.badgeTextColor }]}
+                >
+                  {pillLabel}
+                </Text>
+              </View>
             </Animated.View>
           </Pressable>
         </View>
@@ -204,34 +199,31 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   swipeAction: {
-    width: 96,
+    width: 92,
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
   },
   completeAction: {
-    backgroundColor: themeTokens.colors.accentSoftMint,
+    backgroundColor: themeTokens.colors.success,
   },
   deleteAction: {
     backgroundColor: themeTokens.colors.danger,
   },
   swipeLabel: {
-    color: themeTokens.colors.textOnDark,
+    color: themeTokens.colors.inkOnDark,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: themeTokens.colors.surfaceGlass,
     borderRadius: themeTokens.radius.card,
-    borderWidth: 1,
-    borderColor: themeTokens.colors.glassBorder,
-    paddingVertical: 10,
+    paddingVertical: 14,
     paddingLeft: 8,
     paddingRight: 16,
-    minHeight: 68,
+    minHeight: 86,
   },
   checkboxHitTarget: {
     width: themeTokens.touchTargetMin,
@@ -244,68 +236,58 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: themeTokens.colors.accentPrimary,
-    backgroundColor: themeTokens.colors.surfacePure,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: themeTokens.colors.accentPrimary,
-    borderColor: themeTokens.colors.accentPrimary,
   },
   bodyHitTarget: {
     flex: 1,
     minHeight: themeTokens.touchTargetMin,
     justifyContent: 'center',
-    paddingLeft: 4,
+    paddingLeft: 2,
   },
-  bodyContent: {
-    gap: 6,
-  },
-  titleRow: {
+  bodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 12,
   },
-  title: {
+  textColumn: {
     flex: 1,
-    color: themeTokens.colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '600',
-    lineHeight: 22,
+    gap: 4,
   },
-  titleDone: {
-    textDecorationLine: 'line-through',
-    color: themeTokens.colors.textSecondary,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-  },
-  metaPill: {
+  eyebrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: themeTokens.colors.surfaceGlassSubtle,
-    borderRadius: themeTokens.radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
   },
-  overduePill: {
-    backgroundColor: themeTokens.colors.accentCoral,
-  },
-  metaText: {
-    color: themeTokens.colors.textSecondary,
-    fontSize: 12,
+  eyebrowText: {
+    fontSize: 11,
     fontWeight: '600',
+    letterSpacing: 0.2,
   },
-  overdueText: {
-    color: themeTokens.colors.textOnDark,
+  title: {
+    fontFamily: themeTokens.fonts.display,
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 23,
   },
-  notesIndicator: {
-    paddingHorizontal: 4,
+  titleDone: {
+    textDecorationLine: 'line-through',
+  },
+  notesPreview: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  pillBadge: {
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    maxWidth: 124,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

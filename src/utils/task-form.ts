@@ -6,10 +6,10 @@ import { z } from 'zod';
 export const MAX_TASK_NOTES_LENGTH = 2000;
 
 export const PRIORITY_OPTIONS = [
-  { value: 0, label: 'None', color: themeTokens.colors.textSecondary },
-  { value: 1, label: 'Low', color: themeTokens.colors.accentSoftMint },
-  { value: 2, label: 'Medium', color: themeTokens.colors.accentAmber },
-  { value: 3, label: 'High', color: themeTokens.colors.accentCoral },
+  { value: 0, label: 'None', color: themeTokens.colors.inkSecondary },
+  { value: 1, label: 'Low', color: themeTokens.colors.cardOlive },
+  { value: 2, label: 'Medium', color: themeTokens.colors.cardMint },
+  { value: 3, label: 'High', color: themeTokens.colors.accentOrange },
 ] as const;
 
 export function getPriorityMeta(priority: number) {

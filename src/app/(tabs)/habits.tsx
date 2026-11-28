@@ -1,75 +1,93 @@
-import { isNull } from 'drizzle-orm';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
 import { Flame } from 'lucide-react-native';
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
-import { db } from '@/db/client';
-import { habits } from '@/db/schema';
+import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useWorkspaceSummary } from '@/hooks/use-tasks';
 import { themeTokens } from '@/theme/tokens';
 
 export default function HabitsScreen() {
-  const { data: activeHabits = [] } = useLiveQuery(
-    db.select().from(habits).where(isNull(habits.deletedAt))
-  );
+  const { habitCount } = useWorkspaceSummary();
 
   return (
-    <ScreenBackground>
-      <SafeAreaView edges={['top']} className="flex-1">
+    <ScreenBackground variant="oliveDark">
+      <StatusBar style="light" />
+      <SafeAreaView edges={['top']} style={styles.safe}>
         <ScrollView
+          contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: themeTokens.spacing.screenHorizontal,
-            paddingTop: themeTokens.spacing.lg,
-            paddingBottom: themeTokens.spacing.dockClearance,
-            gap: themeTokens.spacing.lg,
-          }}
         >
           <View>
-            <Text
-              className="text-[26px] font-semibold tracking-tight"
-              style={{ color: themeTokens.colors.textOnDark }}
-            >
-              Habits
-            </Text>
-            <Text
-              className="mt-1 text-sm font-medium"
-              style={{ color: themeTokens.colors.textOnDarkMuted }}
-            >
-              {activeHabits.length} active routines tracked
+            <Text style={styles.title}>Habits</Text>
+            <Text style={styles.subtitle}>
+              {habitCount} active routines tracked
             </Text>
           </View>
 
-          <GlassCard>
-            <View className="items-center py-6">
-              <View
-                className="h-12 w-12 items-center justify-center rounded-full"
-                style={{ backgroundColor: themeTokens.colors.surfacePure }}
-              >
-                <Flame
-                  size={22}
-                  color={themeTokens.colors.accentCoral}
-                  strokeWidth={1.8}
-                />
-              </View>
-              <Text
-                className="mt-4 text-base font-semibold"
-                style={{ color: themeTokens.colors.textPrimary }}
-              >
-                No habits configured yet
-              </Text>
-              <Text
-                className="mt-1 text-center text-sm"
-                style={{ color: themeTokens.colors.textSecondary }}
-              >
-                Streak tracking, freeze days, and SVG heatmaps arrive in Phase 4a.
-              </Text>
+          <SurfaceCard style={styles.card} tone="cream">
+            <View style={styles.iconCircle}>
+              <Flame color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
             </View>
-          </GlassCard>
+            <Text style={styles.cardTitle}>No habits configured yet</Text>
+            <Text style={styles.cardSubtitle}>
+              Daily check-ins, streak counters, freeze days, and SVG heatmaps arrive in Phase 4a.
+            </Text>
+          </SurfaceCard>
         </ScrollView>
       </SafeAreaView>
     </ScreenBackground>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: themeTokens.spacing.screenHorizontal,
+    paddingTop: themeTokens.spacing.lg,
+    paddingBottom: themeTokens.spacing.dockClearance,
+    gap: themeTokens.spacing.xl,
+  },
+  title: {
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkOnDark,
+    fontSize: 30,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    marginTop: 4,
+    color: themeTokens.colors.inkOnDarkMuted,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  card: {
+    alignItems: 'center',
+    paddingVertical: 30,
+    gap: 8,
+  },
+  iconCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: themeTokens.colors.accentOrange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    marginTop: 6,
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  cardSubtitle: {
+    color: themeTokens.colors.inkSecondary,
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+});

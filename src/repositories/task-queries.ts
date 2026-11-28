@@ -1,6 +1,6 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { tasks } from '@/db/schema';
+import { habits, projects, tasks } from '@/db/schema';
 
 export const taskQueries = {
   allActiveTasks() {
@@ -20,5 +20,20 @@ export const taskQueries = {
       .select()
       .from(tasks)
       .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)));
+  },
+
+  activeProjects() {
+    return db.select().from(projects).where(isNull(projects.deletedAt));
+  },
+
+  activeHabits() {
+    return db.select().from(habits).where(isNull(habits.deletedAt));
+  },
+
+  trashedTasks() {
+    return db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(isNotNull(tasks.deletedAt));
   },
 };

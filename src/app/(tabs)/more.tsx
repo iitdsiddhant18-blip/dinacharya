@@ -1,107 +1,174 @@
 import Constants from 'expo-constants';
-import { isNotNull, isNull } from 'drizzle-orm';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { FolderKanban, Info, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import {
+  CheckCircle2,
+  FolderKanban,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react-native';
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
-import { db } from '@/db/client';
-import { projects, tasks } from '@/db/schema';
+import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useWorkspaceSummary } from '@/hooks/use-tasks';
 import { themeTokens } from '@/theme/tokens';
 
 export default function MoreScreen() {
-  const { data: activeProjects = [] } = useLiveQuery(
-    db.select().from(projects).where(isNull(projects.deletedAt))
-  );
-  const { data: trashedTasks = [] } = useLiveQuery(
-    db.select({ id: tasks.id }).from(tasks).where(isNotNull(tasks.deletedAt))
-  );
-
+  const { projectCount, completedCount, trashCount } = useWorkspaceSummary();
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
-  const rows = [
-    {
-      label: 'Projects',
-      value: `${activeProjects.length}`,
-      Icon: FolderKanban,
-    },
-    {
-      label: 'Trash',
-      value: `${trashedTasks.length}`,
-      Icon: Trash2,
-    },
-    {
-      label: 'Storage Mode',
-      value: 'Local SQLite',
-      Icon: ShieldCheck,
-    },
-    {
-      label: 'App Version',
-      value: appVersion,
-      Icon: Info,
-    },
-  ];
-
   return (
-    <ScreenBackground>
-      <SafeAreaView edges={['top']} className="flex-1">
+    <ScreenBackground variant="oliveDark">
+      <StatusBar style="light" />
+      <SafeAreaView edges={['top']} style={styles.safe}>
         <ScrollView
+          contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: themeTokens.spacing.screenHorizontal,
-            paddingTop: themeTokens.spacing.lg,
-            paddingBottom: themeTokens.spacing.dockClearance,
-            gap: themeTokens.spacing.lg,
-          }}
         >
           <View>
-            <Text
-              className="text-[26px] font-semibold tracking-tight"
-              style={{ color: themeTokens.colors.textOnDark }}
-            >
-              More
-            </Text>
-            <Text
-              className="mt-1 text-sm font-medium"
-              style={{ color: themeTokens.colors.textOnDarkMuted }}
-            >
-              Dinacharya workspace & local status
+            <Text style={styles.title}>Workspace</Text>
+            <Text style={styles.subtitle}>
+              Local-first SQLite status & modules
             </Text>
           </View>
 
-          <GlassCard className="gap-3">
-            {rows.map(({ label, value, Icon }) => (
-              <View
-                key={label}
-                className="min-h-[48px] flex-row items-center justify-between rounded-2xl px-4 py-3"
-                style={{ backgroundColor: themeTokens.colors.surfaceGlassSubtle }}
-              >
-                <View className="flex-row items-center gap-3">
-                  <Icon
-                    size={18}
-                    color={themeTokens.colors.accentPrimary}
-                    strokeWidth={1.8}
-                  />
-                  <Text
-                    className="text-sm font-medium"
-                    style={{ color: themeTokens.colors.textPrimary }}
-                  >
-                    {label}
-                  </Text>
-                </View>
-                <Text
-                  className="text-sm font-semibold"
-                  style={{ color: themeTokens.colors.textSecondary }}
-                >
-                  {value}
-                </Text>
+          <View style={styles.gridRow}>
+            <SurfaceCard style={styles.tile} tone="olive">
+              <View style={styles.iconCircleDark}>
+                <FolderKanban color={themeTokens.colors.inkOnDark} size={22} strokeWidth={2} />
               </View>
-            ))}
-          </GlassCard>
+              <Text style={styles.tileValueLight}>{projectCount}</Text>
+              <Text style={styles.tileLabelLight}>Projects</Text>
+            </SurfaceCard>
+
+            <SurfaceCard style={styles.tile} tone="mint">
+              <View style={styles.iconCircleCream}>
+                <CheckCircle2 color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
+              </View>
+              <Text style={styles.tileValueDark}>{completedCount}</Text>
+              <Text style={styles.tileLabelDark}>Completed</Text>
+            </SurfaceCard>
+          </View>
+
+          <View style={styles.gridRow}>
+            <SurfaceCard style={styles.tile} tone="cream">
+              <View style={styles.iconCircleSand}>
+                <Trash2 color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
+              </View>
+              <Text style={styles.tileValueDark}>{trashCount}</Text>
+              <Text style={styles.tileLabelDark}>In Trash</Text>
+            </SurfaceCard>
+
+            <SurfaceCard style={styles.tile} tone="deep">
+              <View style={styles.iconCircleOrange}>
+                <ShieldCheck color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
+              </View>
+              <Text style={styles.tileValueSmall}>SQLite</Text>
+              <Text style={styles.tileLabelLight}>v{appVersion}</Text>
+            </SurfaceCard>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </ScreenBackground>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: themeTokens.spacing.screenHorizontal,
+    paddingTop: themeTokens.spacing.lg,
+    paddingBottom: themeTokens.spacing.dockClearance,
+    gap: 14,
+  },
+  title: {
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkOnDark,
+    fontSize: 30,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    marginTop: 4,
+    marginBottom: 8,
+    color: themeTokens.colors.inkOnDarkMuted,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: 14,
+  },
+  tile: {
+    flex: 1,
+    minHeight: 156,
+    justifyContent: 'space-between',
+    padding: 18,
+  },
+  iconCircleDark: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: themeTokens.colors.olivePillDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircleCream: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: themeTokens.colors.cardCream,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircleSand: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: themeTokens.colors.sandPill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircleOrange: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: themeTokens.colors.accentOrange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileValueLight: {
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkOnDark,
+    fontSize: 30,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  tileValueSmall: {
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkOnDark,
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  tileLabelLight: {
+    color: themeTokens.colors.inkOnDarkMuted,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  tileValueDark: {
+    fontFamily: themeTokens.fonts.display,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 30,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  tileLabelDark: {
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});
