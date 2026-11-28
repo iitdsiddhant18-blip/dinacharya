@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { tasks, type TaskStatus } from '@/db/schema';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { DinacharyaDb, TaskRecord } from '@/db/types';
 import { generateId } from '@/utils/id';
+import { computeMoveSortOrder, rebalanceSortOrders } from '@/utils/sort-order';
 
 export const MAX_TASK_TITLE_LENGTH = 200;
 
@@ -30,10 +31,24 @@ export interface UpdateTaskInput {
   hasTime?: boolean;
   priority?: number;
   isPinned?: boolean;
+  parentId?: string | null;
   sortOrder?: number;
   repeatRule?: string | null;
   repeatEndAt?: number | null;
   reminderOffsetMin?: number | null;
+}
+
+export interface ReorderResult {
+  movedId: string;
+  sortOrder: number;
+  rebalanced: boolean;
+  updatedRows: number;
+}
+
+export interface SubtaskProgress {
+  done: number;
+  total: number;
+  allDone: boolean;
 }
 
 function validateTitle(rawTitle: string): string {
@@ -96,24 +111,56 @@ export function sortTodayTasks(items: TaskRecord[], nowMs: number): TaskRecord[]
 }
 
 export function createTaskRepo(db: DinacharyaDb) {
+  function validateParentAssignment(taskId: string, parentId: string): TaskRecord {
+    if (parentId === taskId) {
+      throw new Error('A task cannot be its own parent');
+    }
+
+    const parent = db
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.id, parentId), isNull(tasks.deletedAt)))
+      .get();
+
+    if (!parent) {
+      throw new Error(`Parent task not found: ${parentId}`);
+    }
+
+    if (parent.parentId !== null) {
+      throw new Error('Subtasks cannot be nested more than two levels deep');
+    }
+
+    return parent;
+  }
+
   return {
     create(input: CreateTaskInput, nowMs: number = Date.now()): TaskRecord {
       const title = validateTitle(input.title);
       const priority = validatePriority(input.priority ?? 0);
       const id = input.id ?? generateId();
 
+      let resolvedProjectId = input.projectId ?? DEFAULT_INBOX_PROJECT_ID;
+      const parentId = input.parentId ?? null;
+
+      if (parentId !== null) {
+        const parent = validateParentAssignment(id, parentId);
+        if (input.projectId === undefined) {
+          resolvedProjectId = parent.projectId;
+        }
+      }
+
       const record: TaskRecord = {
         id,
         title,
         notes: input.notes ?? null,
-        projectId: input.projectId ?? DEFAULT_INBOX_PROJECT_ID,
+        projectId: resolvedProjectId,
         dueAt: input.dueAt ?? null,
         hasTime: input.hasTime ?? false,
         priority,
         status: 'todo',
         completedAt: null,
         isPinned: input.isPinned ?? false,
-        parentId: input.parentId ?? null,
+        parentId,
         sortOrder: input.sortOrder ?? nowMs,
         repeatRule: input.repeatRule ?? null,
         repeatEndAt: input.repeatEndAt ?? null,
@@ -147,6 +194,18 @@ export function createTaskRepo(db: DinacharyaDb) {
       const nextPriority =
         patch.priority !== undefined ? validatePriority(patch.priority) : existing.priority;
 
+      let nextParentId = existing.parentId;
+      if (patch.parentId !== undefined) {
+        if (patch.parentId !== null) {
+          validateParentAssignment(id, patch.parentId);
+          const existingChildren = this.listSubtasks(id);
+          if (existingChildren.length > 0) {
+            throw new Error('Cannot convert a task with subtasks into a subtask');
+          }
+        }
+        nextParentId = patch.parentId;
+      }
+
       const updatedFields = {
         title: nextTitle,
         notes: patch.notes !== undefined ? patch.notes : existing.notes,
@@ -155,6 +214,7 @@ export function createTaskRepo(db: DinacharyaDb) {
         hasTime: patch.hasTime !== undefined ? patch.hasTime : existing.hasTime,
         priority: nextPriority,
         isPinned: patch.isPinned !== undefined ? patch.isPinned : existing.isPinned,
+        parentId: nextParentId,
         sortOrder: patch.sortOrder !== undefined ? patch.sortOrder : existing.sortOrder,
         repeatRule: patch.repeatRule !== undefined ? patch.repeatRule : existing.repeatRule,
         repeatEndAt: patch.repeatEndAt !== undefined ? patch.repeatEndAt : existing.repeatEndAt,
@@ -202,6 +262,110 @@ export function createTaskRepo(db: DinacharyaDb) {
       };
     },
 
+    togglePin(id: string, nowMs: number = Date.now()): TaskRecord {
+      const existing = this.getById(id);
+      if (!existing) {
+        throw new Error(`Task not found: ${id}`);
+      }
+
+      const nextPinned = !existing.isPinned;
+      db.update(tasks)
+        .set({
+          isPinned: nextPinned,
+          updatedAt: nowMs,
+          syncState: 'dirty',
+        })
+        .where(eq(tasks.id, id))
+        .run();
+
+      return {
+        ...existing,
+        isPinned: nextPinned,
+        updatedAt: nowMs,
+        syncState: 'dirty',
+      };
+    },
+
+    /**
+     * Reorders one task inside an ordered list of task IDs using fractional indexing.
+     * Updates a SINGLE row when neighbor gap > 1e-4; automatically rebalances all rows
+     * in one transaction when precision runs low or timestamps collide.
+     */
+    reorderInList(
+      orderedIds: readonly string[],
+      fromIndex: number,
+      toIndex: number,
+      nowMs: number = Date.now()
+    ): ReorderResult {
+      if (orderedIds.length === 0) {
+        throw new Error('Cannot reorder an empty list');
+      }
+
+      const records: TaskRecord[] = orderedIds.map((id) => {
+        const rec = this.getById(id);
+        if (!rec) {
+          throw new Error(`Task not found in reorder list: ${id}`);
+        }
+        return rec;
+      });
+
+      const currentOrders = records.map((r) => r.sortOrder);
+      const move = computeMoveSortOrder(currentOrders, fromIndex, toIndex);
+      const movedId = orderedIds[fromIndex];
+
+      if (!move.changed) {
+        return {
+          movedId,
+          sortOrder: move.sortOrder,
+          rebalanced: false,
+          updatedRows: 0,
+        };
+      }
+
+      if (!move.needsRebalance) {
+        db.update(tasks)
+          .set({
+            sortOrder: move.sortOrder,
+            updatedAt: nowMs,
+            syncState: 'dirty',
+          })
+          .where(eq(tasks.id, movedId))
+          .run();
+
+        return {
+          movedId,
+          sortOrder: move.sortOrder,
+          rebalanced: false,
+          updatedRows: 1,
+        };
+      }
+
+      const nextOrderIds = [...orderedIds];
+      const [pulled] = nextOrderIds.splice(fromIndex, 1);
+      nextOrderIds.splice(toIndex, 0, pulled);
+      const spacedOrders = rebalanceSortOrders(nextOrderIds.length);
+
+      db.transaction((tx) => {
+        for (let i = 0; i < nextOrderIds.length; i++) {
+          tx.update(tasks)
+            .set({
+              sortOrder: spacedOrders[i],
+              updatedAt: nowMs,
+              syncState: 'dirty',
+            })
+            .where(eq(tasks.id, nextOrderIds[i]))
+            .run();
+        }
+      });
+
+      return {
+        movedId,
+        sortOrder: spacedOrders[toIndex],
+        rebalanced: true,
+        updatedRows: nextOrderIds.length,
+      };
+    },
+
     softDelete(id: string, nowMs: number = Date.now()): void {
       const existing = this.getById(id);
       if (!existing) {
@@ -245,6 +409,46 @@ export function createTaskRepo(db: DinacharyaDb) {
       };
     },
 
+    listSubtasks(parentId: string): TaskRecord[] {
+      return db
+        .select()
+        .from(tasks)
+        .where(and(eq(tasks.parentId, parentId), isNull(tasks.deletedAt)))
+        .orderBy(asc(tasks.sortOrder), asc(tasks.createdAt))
+        .all();
+    },
+
+    getSubtaskProgress(parentId: string): SubtaskProgress {
+      const children = this.listSubtasks(parentId);
+      let done = 0;
+      for (const child of children) {
+        if (child.status === 'done') done++;
+      }
+      return {
+        done,
+        total: children.length,
+        allDone: children.length > 0 && done === children.length,
+      };
+    },
+
+    listByProject(projectId: string, includeCompleted: boolean = false): TaskRecord[] {
+      const conditions = [
+        isNull(tasks.deletedAt),
+        isNull(tasks.parentId),
+        eq(tasks.projectId, projectId),
+      ];
+      if (!includeCompleted) {
+        conditions.push(eq(tasks.status, 'todo'));
+      }
+
+      return db
+        .select()
+        .from(tasks)
+        .where(and(...conditions))
+        .orderBy(desc(tasks.isPinned), asc(tasks.sortOrder), asc(tasks.createdAt))
+        .all();
+    },
+
     listToday(nowMs: number = Date.now()): TaskRecord[] {
       const { endOfDayMs } = getLocalDayBounds(nowMs);
       const rows = db
@@ -253,6 +457,7 @@ export function createTaskRepo(db: DinacharyaDb) {
         .where(
           and(
             isNull(tasks.deletedAt),
+            isNull(tasks.parentId),
             eq(tasks.status, 'todo'),
             or(isNull(tasks.dueAt), lte(tasks.dueAt, endOfDayMs))
           )
@@ -269,6 +474,7 @@ export function createTaskRepo(db: DinacharyaDb) {
         .where(
           and(
             isNull(tasks.deletedAt),
+            isNull(tasks.parentId),
             eq(tasks.status, 'todo'),
             isNotNull(tasks.dueAt),
             lt(tasks.dueAt, nowMs)
@@ -288,6 +494,7 @@ export function createTaskRepo(db: DinacharyaDb) {
         .where(
           and(
             isNull(tasks.deletedAt),
+            isNull(tasks.parentId),
             eq(tasks.status, 'todo'),
             isNotNull(tasks.dueAt),
             gt(tasks.dueAt, endOfDayMs),
@@ -302,7 +509,13 @@ export function createTaskRepo(db: DinacharyaDb) {
       return db
         .select()
         .from(tasks)
-        .where(and(isNull(tasks.deletedAt), eq(tasks.status, 'done')))
+        .where(
+          and(
+            isNull(tasks.deletedAt),
+            isNull(tasks.parentId),
+            eq(tasks.status, 'done')
+          )
+        )
         .orderBy(desc(tasks.completedAt), desc(tasks.updatedAt))
         .all();
     },
@@ -336,12 +549,24 @@ export function createTaskRepo(db: DinacharyaDb) {
       const activeTodo = db
         .select()
         .from(tasks)
-        .where(and(isNull(tasks.deletedAt), eq(tasks.status, 'todo')))
+        .where(
+          and(
+            isNull(tasks.deletedAt),
+            isNull(tasks.parentId),
+            eq(tasks.status, 'todo')
+          )
+        )
         .all();
       const completed = db
         .select({ id: tasks.id })
         .from(tasks)
-        .where(and(isNull(tasks.deletedAt), eq(tasks.status, 'done')))
+        .where(
+          and(
+            isNull(tasks.deletedAt),
+            isNull(tasks.parentId),
+            eq(tasks.status, 'done')
+          )
+        )
         .all();
       const trash = db
         .select({ id: tasks.id })
@@ -376,6 +601,3 @@ export function createTaskRepo(db: DinacharyaDb) {
     },
   };
 }
-
-// Re-export gte usage guard (unused import prevention handled cleanly)
-void gte;

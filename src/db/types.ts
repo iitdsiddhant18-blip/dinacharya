@@ -6,3 +6,6 @@ export type DinacharyaDb = BaseSQLiteDatabase<'sync', unknown, DinacharyaSchema>
 
 export type ProjectRecord = typeof schema.projects.$inferSelect;
 export type TaskRecord = typeof schema.tasks.$inferSelect;
+export type TagRecord = typeof schema.tags.$inferSelect;
+export type TaskTagRecord = typeof schema.taskTags.$inferSelect;
+export type ChecklistItemRecord = typeof schema.checklistItems.$inferSelect;
