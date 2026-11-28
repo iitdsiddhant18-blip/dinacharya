@@ -1,6 +1,7 @@
 import { db } from '@/db/client';
 import { createChecklistRepo } from './checklist-repo';
 import { createProjectRepo } from './project-repo';
+import { createReminderRepo } from './reminder-repo';
 import { createSearchRepo } from './search-repo';
 import { createSettingsRepo } from './settings-repo';
 import { createTagRepo } from './tag-repo';
@@ -11,12 +12,14 @@ export const taskRepo = createTaskRepo(db);
 export const projectRepo = createProjectRepo(db);
 export const tagRepo = createTagRepo(db);
 export const checklistRepo = createChecklistRepo(db);
+export const reminderRepo = createReminderRepo(db);
 export const settingsRepo = createSettingsRepo(db);
 export const searchRepo = createSearchRepo(db);
 
 export {
   createChecklistRepo,
   createProjectRepo,
+  createReminderRepo,
   createSearchRepo,
   createSettingsRepo,
   createTagRepo,
@@ -26,6 +29,7 @@ export {
 };
 export type { CreateChecklistItemInput, ProgressCounts } from './checklist-repo';
 export type { CreateProjectInput, UpdateProjectInput } from './project-repo';
+export type { CreateReminderInput } from './reminder-repo';
 export type { SearchResult } from './search-repo';
 export type {
   AppPreferences,
