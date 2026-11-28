@@ -7,8 +7,16 @@ import React, { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DatabaseProvider } from '@/db/provider';
+import { useNotificationListeners } from '@/hooks/use-notification-listeners';
+import { initNotificationRuntime } from '@/services/notification-runtime';
 
 void SplashScreen.preventAutoHideAsync();
+initNotificationRuntime();
+
+function NotificationListenerHost() {
+  useNotificationListeners();
+  return null;
+}
 
 export default function RootLayout() {
   useEffect(() => {
@@ -20,6 +28,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StatusBar style="dark" />
         <DatabaseProvider>
+          <NotificationListenerHost />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="onboarding" />

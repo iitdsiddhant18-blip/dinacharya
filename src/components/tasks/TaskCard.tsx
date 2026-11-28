@@ -6,8 +6,10 @@ import { formatRecurrenceSummary } from '@/services/recurrence-service';
 import { themeTokens } from '@/theme/tokens';
 import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
 import { resolveTaskCardTheme } from '@/utils/task-theme';
+import { formatReminderOffsetLabel } from '@/utils/reminder-helpers';
 import * as Haptics from 'expo-haptics';
 import {
+  Bell,
   Check,
   CheckSquare,
   Clock3,
@@ -134,12 +136,14 @@ export function TaskCard({
   const hasSubtasks = (badges?.subtaskTotal ?? 0) > 0;
   const hasChecklist = (badges?.checklistTotal ?? 0) > 0;
   const hasRepeat = Boolean(task.repeatRule);
+  const hasReminder = !isDone && task.dueAt !== null && task.reminderOffsetMin !== null;
   const hasBadgesRow =
     showProject ||
     visibleTags.length > 0 ||
     hasSubtasks ||
     hasChecklist ||
-    hasRepeat;
+    hasRepeat ||
+    hasReminder;
 
   const chipBg =
     !theme.isDark && (cardTheme.tone === 'cream' || cardTheme.tone === 'mint')
@@ -245,6 +249,18 @@ export function TaskCard({
                           style={[styles.metaChipText, { color: cardTheme.titleColor }]}
                         >
                           {formatRecurrenceSummary(task.repeatRule)}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasReminder ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Bell color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {formatReminderOffsetLabel(task.reminderOffsetMin, true)}
                         </Text>
                       </View>
                     ) : null}
@@ -402,6 +418,18 @@ export function TaskCard({
                           style={[styles.metaChipText, { color: cardTheme.titleColor }]}
                         >
                           {formatRecurrenceSummary(task.repeatRule)}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasReminder ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Bell color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {formatReminderOffsetLabel(task.reminderOffsetMin, true)}
                         </Text>
                       </View>
                     ) : null}

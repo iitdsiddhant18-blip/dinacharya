@@ -18,6 +18,7 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTrashTasks } from '@/hooks/use-trash';
 import { taskRepo } from '@/repositories';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { themeTokens } from '@/theme/tokens';
 import { getTrashDaysRemaining } from '@/utils/trash-helpers';
 
@@ -30,6 +31,7 @@ export default function TrashScreen() {
 
   const handleRestore = (task: TaskRecord) => {
     taskRepo.restore(task.id);
+    void notificationRuntime.syncTask(task.id);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   };
 

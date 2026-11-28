@@ -5,6 +5,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { taskRepo } from '@/repositories';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 
@@ -31,6 +32,7 @@ export function UndoSnackbar() {
   const handleUndo = () => {
     try {
       taskRepo.restore(undoToast.taskId);
+      void notificationRuntime.syncTask(undoToast.taskId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } finally {
       clearUndoToast();

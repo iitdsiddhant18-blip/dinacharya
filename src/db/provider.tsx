@@ -9,6 +9,7 @@ import type * as schema from './schema';
 import { seedDefaults } from './seed';
 import { createSettingsRepo } from '@/repositories/settings-repo';
 import { createTaskRepo } from '@/repositories/task-repo';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import { themeTokens } from '@/theme/tokens';
 
@@ -39,6 +40,7 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
       useThemeStore.getState().hydrate(preferences, smartLists);
 
       setReady(true);
+      void notificationRuntime.reconcileOnLaunch(true);
     } catch (err) {
       setInitError(err instanceof Error ? err : new Error(String(err)));
     }

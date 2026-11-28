@@ -31,6 +31,7 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { useProjects, useTags, useTaskBadgesMap } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { searchRepo, settingsRepo, taskRepo } from '@/repositories';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
@@ -170,6 +171,7 @@ export default function SearchScreen() {
 
   const handleToggleDone = (task: TaskRecord) => {
     taskRepo.toggleDone(task.id);
+    void notificationRuntime.syncTasksAfterBulkChange();
     setNowMs(Date.now());
   };
 
@@ -184,6 +186,7 @@ export default function SearchScreen() {
   };
 
   const handleDelete = (task: TaskRecord) => {
+    void notificationRuntime.cancelTask(task.id);
     taskRepo.softDelete(task.id);
     showUndoDelete(task.id, task.title);
     setNowMs(Date.now());

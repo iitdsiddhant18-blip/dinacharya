@@ -16,6 +16,7 @@ import {
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskById } from '@/hooks/use-tasks';
 import { tagRepo, taskRepo } from '@/repositories';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 import type { TaskFormValues } from '@/utils/task-form';
@@ -48,14 +49,21 @@ export default function EditTaskScreen() {
       isPinned: values.isPinned,
       repeatRule: relations.repeatRule,
       repeatEndAt: relations.repeatEndAt,
+      reminderOffsetMin: relations.reminderOffsetMin,
     });
     tagRepo.setTaskTags(task.id, relations.tagIds);
+    if (relations.reminderOffsetMin !== null && values.dueAt !== null) {
+      void notificationRuntime.ensurePermissionAndSyncTask(task.id);
+    } else {
+      void notificationRuntime.cancelTask(task.id);
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
   };
 
   const handleDelete = () => {
     if (!task) return;
+    void notificationRuntime.cancelTask(task.id);
     taskRepo.softDelete(task.id);
     showUndoDelete(task.id, task.title);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
@@ -110,6 +118,7 @@ export default function EditTaskScreen() {
             initialTagIds={taskTags.map((t) => t.id)}
             initialRepeatRule={task.repeatRule}
             initialRepeatEndAt={task.repeatEndAt}
+            initialReminderOffsetMin={task.reminderOffsetMin}
             projects={projects}
             tags={allTags}
             isSubtask={task.parentId !== null}

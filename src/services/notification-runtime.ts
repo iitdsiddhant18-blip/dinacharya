@@ -1,0 +1,237 @@
+import * as Notifications from 'expo-notifications';
+import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
+import { db } from '@/db/client';
+import {
+  configureForegroundNotificationHandler,
+  expoNotificationDriver,
+} from '@/services/expo-notification-driver';
+import {
+  NOTIFICATION_CHANNELS,
+  TASK_REMINDER_CATEGORY_ID,
+  type NotificationPermissionState,
+} from '@/services/notification-driver';
+import {
+  createNotificationService,
+  type HandleNotificationActionResult,
+  type ReconcileSummary,
+} from '@/services/notification-service';
+import { extractNotificationResponsePayload } from '@/utils/reminder-helpers';
+
+export const BACKGROUND_NOTIFICATION_TASK =
+  'DINACHARYA_BACKGROUND_NOTIFICATION_TASK';
+
+const service = createNotificationService(db, expoNotificationDriver);
+
+let runtimeInitialized = false;
+let lastReconcileAtMs = 0;
+const RECONCILE_THROTTLE_MS = 15_000;
+
+export interface NotificationRuntimeStatus {
+  permission: NotificationPermissionState;
+  scheduledCount: number;
+}
+
+export interface ResponseHandlingOutcome {
+  handledAction: boolean;
+  openTaskId: string | null;
+  actionResult?: HandleNotificationActionResult;
+}
+
+export function initNotificationRuntime(): void {
+  if (runtimeInitialized || Platform.OS === 'web') {
+    return;
+  }
+  runtimeInitialized = true;
+
+  configureForegroundNotificationHandler();
+
+  if (!TaskManager.isTaskDefined(BACKGROUND_NOTIFICATION_TASK)) {
+    TaskManager.defineTask(BACKGROUND_NOTIFICATION_TASK, async ({ data, error }) => {
+      if (error || !data) {
+        return;
+      }
+      const extracted = extractNotificationResponsePayload(data);
+      if (!extracted || !extracted.isCustomAction || !extracted.taskId) {
+        return;
+      }
+      try {
+        await service.handleNotificationAction({
+          actionIdentifier: extracted.actionIdentifier,
+          taskId: extracted.taskId,
+          notificationId: extracted.notificationId,
+        });
+      } catch {
+        // Never crash background task runner
+      }
+    });
+  }
+
+  Notifications.registerTaskAsync(BACKGROUND_NOTIFICATION_TASK).catch(() => {});
+}
+
+export const notificationRuntime = {
+  async getStatus(): Promise<NotificationRuntimeStatus> {
+    if (Platform.OS === 'web') {
+      return { permission: 'denied', scheduledCount: 0 };
+    }
+    const permission = await expoNotificationDriver.getPermissionStatus();
+    const scheduled =
+      permission === 'granted'
+        ? await expoNotificationDriver.getAllScheduled()
+        : [];
+    return {
+      permission,
+      scheduledCount: scheduled.length,
+    };
+  },
+
+  async requestPermission(): Promise<NotificationPermissionState> {
+    if (Platform.OS === 'web') {
+      return 'denied';
+    }
+    const status = await expoNotificationDriver.requestPermission();
+    if (status === 'granted') {
+      await expoNotificationDriver.ensureSetup();
+      await service.reconcileNotifications();
+    }
+    return status;
+  },
+
+  async reconcileOnLaunch(force: boolean = false): Promise<ReconcileSummary | null> {
+    if (Platform.OS === 'web') {
+      return null;
+    }
+    const nowMs = Date.now();
+    if (!force && nowMs - lastReconcileAtMs < RECONCILE_THROTTLE_MS) {
+      return null;
+    }
+
+    const permission = await expoNotificationDriver.getPermissionStatus();
+    if (permission !== 'granted') {
+      return null;
+    }
+
+    lastReconcileAtMs = nowMs;
+    try {
+      return await service.reconcileNotifications(nowMs);
+    } catch {
+      return null;
+    }
+  },
+
+  async ensurePermissionAndSyncTask(taskId: string): Promise<boolean> {
+    if (Platform.OS === 'web') {
+      return false;
+    }
+    try {
+      const status = await expoNotificationDriver.requestPermission();
+      if (status !== 'granted') {
+        return false;
+      }
+      await service.scheduleTaskReminders(taskId);
+      await service.syncDailySummaryNotifications();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async syncTask(taskId: string): Promise<void> {
+    if (Platform.OS === 'web') return;
+    try {
+      const status = await expoNotificationDriver.getPermissionStatus();
+      if (status !== 'granted') return;
+      await service.scheduleTaskReminders(taskId);
+      await service.syncDailySummaryNotifications();
+    } catch {
+      // Ignore scheduling failures gracefully
+    }
+  },
+
+  async cancelTask(taskId: string): Promise<void> {
+    if (Platform.OS === 'web') return;
+    try {
+      await service.cancelTaskReminders(taskId);
+      const status = await expoNotificationDriver.getPermissionStatus();
+      if (status === 'granted') {
+        await service.syncDailySummaryNotifications();
+      }
+    } catch {
+      // Ignore cancellation failures gracefully
+    }
+  },
+
+  async syncTasksAfterBulkChange(): Promise<void> {
+    if (Platform.OS === 'web') return;
+    try {
+      const status = await expoNotificationDriver.getPermissionStatus();
+      if (status !== 'granted') return;
+      await service.reconcileNotifications();
+    } catch {
+      // Ignore reconciliation failures gracefully
+    }
+  },
+
+  async syncSummaries(): Promise<void> {
+    if (Platform.OS === 'web') return;
+    try {
+      const status = await expoNotificationDriver.getPermissionStatus();
+      if (status !== 'granted') return;
+      await service.syncDailySummaryNotifications();
+    } catch {
+      // Ignore summary sync failures gracefully
+    }
+  },
+
+  async sendTestReminder(delaySeconds: number = 10): Promise<boolean> {
+    if (Platform.OS === 'web') return false;
+    const status = await expoNotificationDriver.requestPermission();
+    if (status !== 'granted') {
+      return false;
+    }
+    await expoNotificationDriver.ensureSetup();
+    const triggerAt = Date.now() + Math.max(3, delaySeconds) * 1000;
+    await expoNotificationDriver.schedule({
+      title: 'Dinacharya Reminder Test',
+      body: 'Local notifications and action buttons are working on this device.',
+      triggerAt,
+      channelId: NOTIFICATION_CHANNELS.reminders,
+      categoryIdentifier: TASK_REMINDER_CATEGORY_ID,
+      data: {
+        kind: 'task-reminder',
+        triggerAt,
+      },
+    });
+    return true;
+  },
+
+  async handleResponse(rawResponse: unknown): Promise<ResponseHandlingOutcome> {
+    const extracted = extractNotificationResponsePayload(rawResponse);
+    if (!extracted) {
+      return { handledAction: false, openTaskId: null };
+    }
+
+    if (extracted.isCustomAction && extracted.taskId) {
+      const actionResult = await service.handleNotificationAction({
+        actionIdentifier: extracted.actionIdentifier,
+        taskId: extracted.taskId,
+        notificationId: extracted.notificationId,
+      });
+      return {
+        handledAction: actionResult.handled,
+        openTaskId: null,
+        actionResult,
+      };
+    }
+
+    if (extracted.isDefaultTap && extracted.taskId) {
+      return {
+        handledAction: false,
+        openTaskId: extracted.taskId,
+      };
+    }
+
+    return { handledAction: false, openTaskId: null };
+  },
+};

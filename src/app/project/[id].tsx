@@ -35,6 +35,7 @@ import {
 } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { taskRepo } from '@/repositories';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 
@@ -76,6 +77,7 @@ export default function ProjectDetailScreen() {
 
   const handleToggleDone = (task: TaskRecord) => {
     taskRepo.toggleDone(task.id);
+    void notificationRuntime.syncTasksAfterBulkChange();
     setNowMs(Date.now());
   };
 
@@ -90,6 +92,7 @@ export default function ProjectDetailScreen() {
   };
 
   const handleDelete = (task: TaskRecord) => {
+    void notificationRuntime.cancelTask(task.id);
     taskRepo.softDelete(task.id);
     showUndoDelete(task.id, task.title);
     setNowMs(Date.now());
@@ -313,7 +316,10 @@ export default function ProjectDetailScreen() {
           projects={activeProjects}
           tags={tags}
           bottomOffset={Math.max(insets.bottom, 16) + 8}
-          onActionCompleted={() => setNowMs(Date.now())}
+          onActionCompleted={() => {
+            void notificationRuntime.syncTasksAfterBulkChange();
+            setNowMs(Date.now());
+          }}
         />
 
         <TaskActionSheet

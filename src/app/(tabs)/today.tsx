@@ -12,6 +12,7 @@ import { useProjects, useTags, useTaskBadgesMap } from '@/hooks/use-organization
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskViews } from '@/hooks/use-tasks';
 import { taskRepo } from '@/repositories';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { type TaskFilterScope, useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 import { splitPinnedTasks } from '@/utils/task-sections';
@@ -106,6 +107,7 @@ export default function TodayScreen() {
 
   const handleToggleDone = (task: TaskRecord) => {
     taskRepo.toggleDone(task.id);
+    void notificationRuntime.syncTasksAfterBulkChange();
     setNowMs(Date.now());
   };
 
@@ -120,6 +122,7 @@ export default function TodayScreen() {
   };
 
   const handleDelete = (task: TaskRecord) => {
+    void notificationRuntime.cancelTask(task.id);
     taskRepo.softDelete(task.id);
     showUndoDelete(task.id, task.title);
     setNowMs(Date.now());
@@ -205,7 +208,10 @@ export default function TodayScreen() {
         projects={activeProjects}
         tags={tags}
         referenceMs={nowMs}
-        onTaskCreated={() => setNowMs(Date.now())}
+        onTaskCreated={() => {
+          void notificationRuntime.syncSummaries();
+          setNowMs(Date.now());
+        }}
       />
 
       <View style={styles.statsRow}>
@@ -402,7 +408,10 @@ export default function TodayScreen() {
           projects={activeProjects}
           tags={tags}
           bottomOffset={Math.max(insets.bottom, 12) + 82}
-          onActionCompleted={() => setNowMs(Date.now())}
+          onActionCompleted={() => {
+            void notificationRuntime.syncTasksAfterBulkChange();
+            setNowMs(Date.now());
+          }}
         />
 
         <TaskActionSheet

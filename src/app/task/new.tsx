@@ -10,6 +10,7 @@ import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import { useProjects, useTags } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { tagRepo, taskRepo } from '@/repositories';
+import { notificationRuntime } from '@/services/notification-runtime';
 import { themeTokens } from '@/theme/tokens';
 import type { TaskFormValues } from '@/utils/task-form';
 
@@ -36,9 +37,15 @@ export default function NewTaskScreen() {
       isPinned: values.isPinned,
       repeatRule: relations.repeatRule,
       repeatEndAt: relations.repeatEndAt,
+      reminderOffsetMin: relations.reminderOffsetMin,
     });
     if (relations.tagIds.length > 0) {
       tagRepo.setTaskTags(created.id, relations.tagIds);
+    }
+    if (relations.reminderOffsetMin !== null && values.dueAt !== null) {
+      void notificationRuntime.ensurePermissionAndSyncTask(created.id);
+    } else {
+      void notificationRuntime.syncSummaries();
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();

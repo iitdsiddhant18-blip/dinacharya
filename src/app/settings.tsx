@@ -1,7 +1,8 @@
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
+  BellCheck,
   BellRing,
   Check,
   ChevronLeft,
@@ -10,8 +11,9 @@ import {
   Palette,
   RotateCcw,
 } from 'lucide-react-native';
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  Alert,
   Linking,
   Pressable,
   ScrollView,
@@ -26,6 +28,10 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { settingsRepo, type AppPreferences } from '@/repositories';
+import {
+  notificationRuntime,
+  type NotificationRuntimeStatus,
+} from '@/services/notification-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import {
   ACCENT_PRESETS,
@@ -53,10 +59,33 @@ export default function SettingsScreen() {
   const setPreferences = useThemeStore((s) => s.setPreferences);
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
+  const [notifStatus, setNotifStatus] = useState<NotificationRuntimeStatus>({
+    permission: 'undetermined',
+    scheduledCount: 0,
+  });
+
+  const refreshStatus = useCallback(() => {
+    notificationRuntime.getStatus().then(setNotifStatus).catch(() => {});
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshStatus();
+    }, [refreshStatus])
+  );
+
   const applyPatch = (patch: Partial<AppPreferences>) => {
     const updated = settingsRepo.updatePreferences(patch);
     setPreferences(updated);
     Haptics.selectionAsync().catch(() => {});
+    if (
+      'dailySummaryEnabled' in patch ||
+      'dailySummaryTime' in patch ||
+      'eveningReviewEnabled' in patch ||
+      'eveningReviewTime' in patch
+    ) {
+      void notificationRuntime.syncSummaries().then(() => refreshStatus());
+    }
   };
 
   const handleSelectTheme = (mode: ThemeMode) => {
@@ -70,6 +99,44 @@ export default function SettingsScreen() {
   const handleOpenAndroidSettings = () => {
     Linking.openSettings().catch(() => {});
   };
+
+  const handleEnableNotifications = async () => {
+    const status = await notificationRuntime.requestPermission();
+    refreshStatus();
+    if (status === 'denied') {
+      Alert.alert(
+        'Notifications Disabled',
+        'Notification permissions are currently disabled for Dinacharya. Open system settings to enable them.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: handleOpenAndroidSettings },
+        ]
+      );
+    }
+  };
+
+  const handleSendTestReminder = async () => {
+    const success = await notificationRuntime.sendTestReminder(10);
+    refreshStatus();
+    if (success) {
+      Alert.alert(
+        'Test Reminder Scheduled',
+        'Test reminder scheduled — close or background Dinacharya now; it will arrive in 10 seconds.'
+      );
+    } else {
+      Alert.alert(
+        'Permission Required',
+        'Please enable notifications first to send a test reminder.'
+      );
+    }
+  };
+
+  const statusText =
+    notifStatus.permission === 'granted'
+      ? `Notifications: Active · ${notifStatus.scheduledCount} scheduled`
+      : notifStatus.permission === 'denied'
+        ? 'Notifications: Denied'
+        : 'Notifications: Not enabled yet';
 
   return (
     <ScreenBackground variant="cream">
@@ -176,6 +243,49 @@ export default function SettingsScreen() {
               </Text>
             </View>
 
+            <View style={styles.notifStatusBox}>
+              <View style={styles.notifStatusHeader}>
+                <BellCheck
+                  color={
+                    notifStatus.permission === 'granted'
+                      ? theme.colors.accent
+                      : theme.colors.inkSecondary
+                  }
+                  size={16}
+                  strokeWidth={2.2}
+                />
+                <Text style={[styles.notifStatusText, { color: theme.colors.inkPrimary }]}>
+                  {statusText}
+                </Text>
+              </View>
+              <View style={styles.notifActionRow}>
+                {notifStatus.permission !== 'granted' ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Enable Notifications"
+                    activeOpacity={0.82}
+                    onPress={handleEnableNotifications}
+                    style={[styles.notifActionBtn, { backgroundColor: theme.colors.accent }]}
+                  >
+                    <Text style={[styles.notifActionBtnText, { color: theme.colors.inkOnAccent }]}>
+                      Enable Notifications
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Send 10s Test Reminder"
+                  activeOpacity={0.82}
+                  onPress={handleSendTestReminder}
+                  style={[styles.notifActionBtn, { backgroundColor: theme.colors.sandPill }]}
+                >
+                  <Text style={[styles.notifActionBtnText, { color: theme.colors.inkPrimary }]}>
+                    Send 10s Test Reminder
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
               Default reminder lead time
             </Text>
@@ -255,7 +365,7 @@ export default function SettingsScreen() {
             </View>
 
             <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
-              Daily summary time (scheduled in Phase 3b)
+              Daily summary time
             </Text>
             <View style={styles.pillRow}>
               <Pressable
@@ -552,5 +662,37 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     marginTop: 4,
+  },
+  notifStatusBox: {
+    padding: 12,
+    borderRadius: themeTokens.radius.card,
+    backgroundColor: 'rgba(0, 0, 0, 0.03)',
+    gap: 10,
+    marginVertical: 4,
+  },
+  notifStatusHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  notifStatusText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  notifActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  notifActionBtn: {
+    minHeight: 38,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifActionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

@@ -30,6 +30,7 @@ import {
 } from 'react-native';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { RecurrencePicker } from '@/components/tasks/RecurrencePicker';
+import { ReminderPicker } from '@/components/tasks/ReminderPicker';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { ProjectRecord, TagRecord } from '@/db/types';
 import { tagRepo } from '@/repositories';
@@ -48,6 +49,7 @@ export interface TaskFormRelations {
   tagIds: string[];
   repeatRule: string | null;
   repeatEndAt: number | null;
+  reminderOffsetMin: number | null;
 }
 
 interface TaskFormProps {
@@ -57,6 +59,7 @@ interface TaskFormProps {
   initialTagIds?: string[];
   initialRepeatRule?: string | null;
   initialRepeatEndAt?: number | null;
+  initialReminderOffsetMin?: number | null;
   projects: ProjectRecord[];
   tags: TagRecord[];
   isSubtask?: boolean;
@@ -72,6 +75,7 @@ export function TaskForm({
   initialTagIds = [],
   initialRepeatRule = null,
   initialRepeatEndAt = null,
+  initialReminderOffsetMin = null,
   projects,
   tags,
   isSubtask = false,
@@ -84,6 +88,7 @@ export function TaskForm({
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(initialTagIds);
   const [repeatRule, setRepeatRule] = useState<string | null>(initialRepeatRule);
   const [repeatEndAt, setRepeatEndAt] = useState<number | null>(initialRepeatEndAt);
+  const [reminderOffsetMin, setReminderOffsetMin] = useState<number | null>(initialReminderOffsetMin);
   const [showQuickTag, setShowQuickTag] = useState(false);
   const [quickTagName, setQuickTagName] = useState('');
   const [quickTagError, setQuickTagError] = useState<string | null>(null);
@@ -117,6 +122,7 @@ export function TaskForm({
     if (target === null) {
       setValue('dueAt', null, { shouldValidate: true });
       setValue('hasTime', false, { shouldValidate: true });
+      setReminderOffsetMin(null);
       return;
     }
     const existingTime = dueAt !== null && hasTime ? new Date(dueAt) : null;
@@ -188,6 +194,7 @@ export function TaskForm({
       tagIds: selectedTagIds,
       repeatRule,
       repeatEndAt,
+      reminderOffsetMin: values.dueAt !== null && values.dueAt !== undefined ? reminderOffsetMin : null,
     });
   });
 
@@ -475,6 +482,13 @@ export function TaskForm({
             </View>
           ) : null}
         </View>
+
+        <ReminderPicker
+          dueAt={dueAt ?? null}
+          hasTime={Boolean(hasTime)}
+          reminderOffsetMin={reminderOffsetMin}
+          onChange={setReminderOffsetMin}
+        />
 
         {!isSubtask ? (
           <RecurrencePicker
