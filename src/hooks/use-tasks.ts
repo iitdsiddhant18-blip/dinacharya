@@ -2,6 +2,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 import type { TaskRecord } from '@/db/types';
 import { sortTodayTasks, taskQueries } from '@/repositories';
+import { filterTopLevelTasks } from '@/utils/task-sections';
 
 function getEndOfLocalDayMs(nowMs: number): number {
   const end = new Date(nowMs);
@@ -13,13 +14,14 @@ export function useTaskViews(nowMs: number, upcomingDays: 7 | 30 = 30) {
   const { data: activeTasks = [] } = useLiveQuery(taskQueries.allActiveTasks());
 
   return useMemo(() => {
+    const topLevelTasks = filterTopLevelTasks(activeTasks);
     const endOfDayMs = getEndOfLocalDayMs(nowMs);
     const upcomingHorizonMs = endOfDayMs + upcomingDays * 24 * 60 * 60 * 1000;
 
     const todoTasks: TaskRecord[] = [];
     const completedTasks: TaskRecord[] = [];
 
-    for (const task of activeTasks) {
+    for (const task of topLevelTasks) {
       if (task.status === 'done') {
         completedTasks.push(task);
       } else {

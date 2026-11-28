@@ -1,33 +1,49 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TaskForm } from '@/components/tasks/TaskForm';
+import { TaskForm, type TaskFormRelations } from '@/components/tasks/TaskForm';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
-import { taskRepo } from '@/repositories';
+import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
+import { useProjects, useTags } from '@/hooks/use-organization';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
+import { tagRepo, taskRepo } from '@/repositories';
 import { themeTokens } from '@/theme/tokens';
 import type { TaskFormValues } from '@/utils/task-form';
 
 export default function NewTaskScreen() {
-  const handleCreate = (values: TaskFormValues) => {
-    taskRepo.create({
+  useStatusBarStyle('dark');
+
+  const { projectId } = useLocalSearchParams<{ projectId?: string }>();
+  const { active: projects } = useProjects();
+  const tags = useTags();
+
+  const initialProjectId =
+    typeof projectId === 'string' && projectId.length > 0
+      ? projectId
+      : DEFAULT_INBOX_PROJECT_ID;
+
+  const handleCreate = (values: TaskFormValues, relations: TaskFormRelations) => {
+    const created = taskRepo.create({
       title: values.title,
       notes: values.notes.trim() ? values.notes.trim() : null,
+      projectId: relations.projectId,
       priority: values.priority,
       dueAt: values.dueAt,
       hasTime: values.hasTime,
       isPinned: values.isPinned,
     });
+    if (relations.tagIds.length > 0) {
+      tagRepo.setTaskTags(created.id, relations.tagIds);
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
   };
 
   return (
     <ScreenBackground variant="cream">
-      <StatusBar style="dark" />
       <SafeAreaView edges={['top']} style={styles.safe}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
@@ -44,7 +60,13 @@ export default function NewTaskScreen() {
           </View>
         </View>
 
-        <TaskForm mode="create" onSubmit={handleCreate} />
+        <TaskForm
+          mode="create"
+          initialProjectId={initialProjectId}
+          projects={projects}
+          tags={tags}
+          onSubmit={handleCreate}
+        />
       </SafeAreaView>
     </ScreenBackground>
   );

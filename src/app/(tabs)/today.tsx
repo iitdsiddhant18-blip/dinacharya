@@ -1,20 +1,39 @@
 import { FlashList } from '@shopify/flash-list';
 import { format } from 'date-fns';
 import { router, useFocusEffect } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { CheckCircle2, Clock3, Inbox, Plus } from 'lucide-react-native';
-import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ArrowUpDown,
+  Check,
+  CheckCircle2,
+  Clock3,
+  Inbox,
+  Pin,
+  Plus,
+} from 'lucide-react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ReorderableTaskList } from '@/components/tasks/ReorderableTaskList';
+import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
 import type { TaskRecord } from '@/db/types';
+import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskViews } from '@/hooks/use-tasks';
 import { taskRepo } from '@/repositories';
 import { type TaskFilterScope, useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
+import { splitPinnedTasks } from '@/utils/task-sections';
 
 function getTimeGreeting(date: Date): string {
   const hour = date.getHours();
@@ -30,7 +49,11 @@ const SCOPES: { key: TaskFilterScope; label: string }[] = [
 ];
 
 export default function TodayScreen() {
+  useStatusBarStyle('dark');
+
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [reorderMode, setReorderMode] = useState(false);
+  const [actionTask, setActionTask] = useState<TaskRecord | null>(null);
   const insets = useSafeAreaInsets();
   const activeScope = useUiStore((s) => s.activeScope);
   const setActiveScope = useUiStore((s) => s.setActiveScope);
@@ -43,14 +66,24 @@ export default function TodayScreen() {
   );
 
   const { today, overdue, completed, counts } = useTaskViews(nowMs);
+  const { active: activeProjects } = useProjects();
+  const badgesMap = useTaskBadgesMap();
   const nowDate = new Date(nowMs);
+
+  const { pinned: pinnedToday, unpinned: unpinnedToday } = useMemo(
+    () => splitPinnedTasks(today),
+    [today]
+  );
 
   const visibleTasks =
     activeScope === 'today'
-      ? today
+      ? unpinnedToday
       : activeScope === 'overdue'
         ? overdue
         : completed;
+
+  const canReorder = activeScope === 'today' && unpinnedToday.length > 1;
+  const effectiveReorderMode = canReorder && reorderMode;
 
   const handleOpenTask = (task: TaskRecord) => {
     router.push({ pathname: '/task/[id]', params: { id: task.id } });
@@ -61,9 +94,24 @@ export default function TodayScreen() {
     setNowMs(Date.now());
   };
 
+  const handleTogglePin = (task: TaskRecord) => {
+    taskRepo.togglePin(task.id);
+    setNowMs(Date.now());
+  };
+
+  const handleMoveProject = (task: TaskRecord, projectId: string) => {
+    taskRepo.update(task.id, { projectId });
+    setNowMs(Date.now());
+  };
+
   const handleDelete = (task: TaskRecord) => {
     taskRepo.softDelete(task.id);
     showUndoDelete(task.id, task.title);
+    setNowMs(Date.now());
+  };
+
+  const handleReorder = (orderedIds: string[], fromIndex: number, toIndex: number) => {
+    taskRepo.reorderInList(orderedIds, fromIndex, toIndex);
     setNowMs(Date.now());
   };
 
@@ -71,11 +119,31 @@ export default function TodayScreen() {
 
   const listHeader = (
     <View style={styles.headerBlock}>
-      <View>
-        <Text style={styles.greeting}>{getTimeGreeting(nowDate)}</Text>
-        <Text style={styles.dateSubtitle}>
-          {format(nowDate, 'EEEE, dd MMMM yyyy')}
-        </Text>
+      <View style={styles.topGreetingRow}>
+        <View style={styles.greetingCol}>
+          <Text style={styles.greeting}>{getTimeGreeting(nowDate)}</Text>
+          <Text style={styles.dateSubtitle}>
+            {format(nowDate, 'EEEE, dd MMMM yyyy')}
+          </Text>
+        </View>
+        {canReorder ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={effectiveReorderMode ? 'Finish reordering' : 'Reorder today tasks'}
+            activeOpacity={0.82}
+            onPress={() => setReorderMode((prev) => !prev)}
+            style={[styles.reorderBtn, effectiveReorderMode && styles.reorderBtnActive]}
+          >
+            {effectiveReorderMode ? (
+              <Check color={themeTokens.colors.inkPrimary} size={15} strokeWidth={2.5} />
+            ) : (
+              <ArrowUpDown color={themeTokens.colors.inkPrimary} size={15} strokeWidth={2} />
+            )}
+            <Text style={styles.reorderBtnText}>
+              {effectiveReorderMode ? 'Done' : 'Order'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={styles.statsRow}>
@@ -121,7 +189,10 @@ export default function TodayScreen() {
               accessibilityRole="tab"
               accessibilityLabel={`Show ${scope.label} tasks`}
               accessibilityState={{ selected: active }}
-              onPress={() => setActiveScope(scope.key)}
+              onPress={() => {
+                setReorderMode(false);
+                setActiveScope(scope.key);
+              }}
               style={[styles.scopePill, active && styles.scopePillActive]}
             >
               <Text style={styles.scopeText}>
@@ -131,64 +202,101 @@ export default function TodayScreen() {
           );
         })}
       </View>
-    </View>
-  );
 
-  const emptyState = (
-    <SurfaceCard style={styles.emptyCard} tone="cream">
-      <View style={styles.emptyIconCircle}>
-        <Inbox color={themeTokens.colors.inkPrimary} size={22} strokeWidth={1.9} />
-      </View>
-      <Text style={styles.emptyTitle}>
-        {activeScope === 'today'
-          ? 'No tasks scheduled for today'
-          : activeScope === 'overdue'
-            ? 'No overdue tasks'
-            : 'No completed tasks yet'}
-      </Text>
-      <Text style={styles.emptySubtitle}>
-        {activeScope === 'today'
-          ? 'Tap Add Task below to capture your next item. Swipe right to complete, left to delete.'
-          : activeScope === 'overdue'
-            ? 'Everything past due is cleared.'
-            : 'Completed tasks appear here as you finish them.'}
-      </Text>
-      {activeScope === 'today' ? (
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Add your first task"
-          activeOpacity={0.85}
-          onPress={() => router.push('/task/new')}
-          style={styles.emptyCta}
-        >
-          <Plus color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2.4} />
-          <Text style={styles.emptyCtaText}>Add Task</Text>
-        </TouchableOpacity>
-      ) : null}
-    </SurfaceCard>
-  );
-
-  return (
-    <ScreenBackground variant="cream">
-      <StatusBar style="dark" />
-      <SafeAreaView edges={['top']} style={styles.safe}>
-        <FlashList
-          data={visibleTasks}
-          keyExtractor={(item) => item.id}
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={emptyState}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
+      {activeScope === 'today' && pinnedToday.length > 0 ? (
+        <View style={styles.pinnedSection}>
+          <View style={styles.sectionLabelRow}>
+            <Pin color={themeTokens.colors.inkSecondary} size={13} strokeWidth={2.2} />
+            <Text style={styles.sectionLabel}>Pinned</Text>
+          </View>
+          {pinnedToday.map((task) => (
             <TaskCard
-              task={item}
+              key={task.id}
+              task={task}
               referenceMs={nowMs}
+              badges={badgesMap.get(task.id)}
               onPress={handleOpenTask}
+              onLongPress={setActionTask}
               onToggleDone={handleToggleDone}
               onDelete={handleDelete}
             />
-          )}
-        />
+          ))}
+          {unpinnedToday.length > 0 ? (
+            <Text style={styles.sectionLabel}>Today</Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const showEmptyToday =
+    activeScope === 'today' && pinnedToday.length === 0 && unpinnedToday.length === 0;
+  const showEmptyOther = activeScope !== 'today' && visibleTasks.length === 0;
+
+  const emptyState =
+    showEmptyToday || showEmptyOther ? (
+      <SurfaceCard style={styles.emptyCard} tone="cream">
+        <View style={styles.emptyIconCircle}>
+          <Inbox color={themeTokens.colors.inkPrimary} size={22} strokeWidth={1.9} />
+        </View>
+        <Text style={styles.emptyTitle}>
+          {activeScope === 'today'
+            ? 'No tasks scheduled for today'
+            : activeScope === 'overdue'
+              ? 'No overdue tasks'
+              : 'No completed tasks yet'}
+        </Text>
+        <Text style={styles.emptySubtitle}>
+          {activeScope === 'today'
+            ? 'Tap Add Task below to capture your next item. Long-press any task for quick actions.'
+            : activeScope === 'overdue'
+              ? 'Everything past due is cleared.'
+              : 'Completed tasks appear here as you finish them.'}
+        </Text>
+        {activeScope === 'today' ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Add your first task"
+            activeOpacity={0.85}
+            onPress={() => router.push('/task/new')}
+            style={styles.emptyCta}
+          >
+            <Plus color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2.4} />
+            <Text style={styles.emptyCtaText}>Add Task</Text>
+          </TouchableOpacity>
+        ) : null}
+      </SurfaceCard>
+    ) : null;
+
+  return (
+    <ScreenBackground variant="cream">
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        {effectiveReorderMode ? (
+          <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+            {listHeader}
+            <ReorderableTaskList tasks={unpinnedToday} referenceMs={nowMs} onReorder={handleReorder} />
+          </ScrollView>
+        ) : (
+          <FlashList
+            data={visibleTasks}
+            keyExtractor={(item) => item.id}
+            ListHeaderComponent={listHeader}
+            ListEmptyComponent={emptyState}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => (
+              <TaskCard
+                task={item}
+                referenceMs={nowMs}
+                badges={badgesMap.get(item.id)}
+                onPress={handleOpenTask}
+                onLongPress={setActionTask}
+                onToggleDone={handleToggleDone}
+                onDelete={handleDelete}
+              />
+            )}
+          />
+        )}
 
         <UndoSnackbar />
 
@@ -201,6 +309,17 @@ export default function TodayScreen() {
         >
           <Plus color={themeTokens.colors.inkPrimary} size={26} strokeWidth={2.5} />
         </TouchableOpacity>
+
+        <TaskActionSheet
+          task={actionTask}
+          projects={activeProjects}
+          onClose={() => setActionTask(null)}
+          onTogglePin={handleTogglePin}
+          onToggleDone={handleToggleDone}
+          onMoveProject={handleMoveProject}
+          onEdit={handleOpenTask}
+          onDelete={handleDelete}
+        />
       </SafeAreaView>
     </ScreenBackground>
   );
@@ -217,7 +336,16 @@ const styles = StyleSheet.create({
   },
   headerBlock: {
     gap: themeTokens.spacing.lg,
-    marginBottom: themeTokens.spacing.lg,
+    marginBottom: themeTokens.spacing.sm,
+  },
+  topGreetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  greetingCol: {
+    flex: 1,
   },
   greeting: {
     fontFamily: themeTokens.fonts.display,
@@ -231,6 +359,23 @@ const styles = StyleSheet.create({
     color: themeTokens.colors.inkSecondary,
     fontSize: 14,
     fontWeight: '500',
+  },
+  reorderBtn: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: themeTokens.colors.sandPill,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 14,
+  },
+  reorderBtnActive: {
+    backgroundColor: themeTokens.colors.accentOrange,
+  },
+  reorderBtnText: {
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 12,
+    fontWeight: '700',
   },
   statsRow: {
     flexDirection: 'row',
@@ -300,6 +445,22 @@ const styles = StyleSheet.create({
     color: themeTokens.colors.inkPrimary,
     fontSize: 13,
     fontWeight: '700',
+  },
+  pinnedSection: {
+    gap: 6,
+  },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  sectionLabel: {
+    color: themeTokens.colors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
   emptyCard: {
     alignItems: 'center',

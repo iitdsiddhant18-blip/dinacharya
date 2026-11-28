@@ -18,13 +18,15 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <DatabaseProvider>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="task/new" />
             <Stack.Screen name="task/[id]" />
+            <Stack.Screen name="projects" />
+            <Stack.Screen name="project/[id]" />
           </Stack>
         </DatabaseProvider>
       </SafeAreaProvider>

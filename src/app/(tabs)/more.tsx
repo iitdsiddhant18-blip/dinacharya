@@ -1,31 +1,33 @@
 import Constants from 'expo-constants';
-import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 import {
   CheckCircle2,
+  ChevronRight,
   FolderKanban,
   ShieldCheck,
   Trash2,
 } from 'lucide-react-native';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useWorkspaceSummary } from '@/hooks/use-tasks';
+import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 
 export default function MoreScreen() {
+  useStatusBarStyle('light');
+
   const { projectCount, completedCount, trashCount } = useWorkspaceSummary();
+  const setActiveScope = useUiStore((s) => s.setActiveScope);
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
   return (
     <ScreenBackground variant="oliveDark">
-      <StatusBar style="light" />
       <SafeAreaView edges={['top']} style={styles.safe}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View>
             <Text style={styles.title}>Workspace</Text>
             <Text style={styles.subtitle}>
@@ -34,21 +36,46 @@ export default function MoreScreen() {
           </View>
 
           <View style={styles.gridRow}>
-            <SurfaceCard style={styles.tile} tone="olive">
-              <View style={styles.iconCircleDark}>
-                <FolderKanban color={themeTokens.colors.inkOnDark} size={22} strokeWidth={2} />
-              </View>
-              <Text style={styles.tileValueLight}>{projectCount}</Text>
-              <Text style={styles.tileLabelLight}>Projects</Text>
-            </SurfaceCard>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open Projects and Tags"
+              activeOpacity={0.85}
+              onPress={() => router.push('/projects')}
+              style={styles.tileTap}
+            >
+              <SurfaceCard style={styles.tile} tone="olive">
+                <View style={styles.tileHeader}>
+                  <View style={styles.iconCircleDark}>
+                    <FolderKanban color={themeTokens.colors.inkOnDark} size={22} strokeWidth={2} />
+                  </View>
+                  <ChevronRight color={themeTokens.colors.inkOnDarkMuted} size={18} />
+                </View>
+                <Text style={styles.tileValueLight}>{projectCount}</Text>
+                <Text style={styles.tileLabelLight}>Projects & Tags</Text>
+              </SurfaceCard>
+            </TouchableOpacity>
 
-            <SurfaceCard style={styles.tile} tone="mint">
-              <View style={styles.iconCircleCream}>
-                <CheckCircle2 color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
-              </View>
-              <Text style={styles.tileValueDark}>{completedCount}</Text>
-              <Text style={styles.tileLabelDark}>Completed</Text>
-            </SurfaceCard>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="View completed tasks"
+              activeOpacity={0.85}
+              onPress={() => {
+                setActiveScope('completed');
+                router.push('/(tabs)/today');
+              }}
+              style={styles.tileTap}
+            >
+              <SurfaceCard style={styles.tile} tone="mint">
+                <View style={styles.tileHeader}>
+                  <View style={styles.iconCircleCream}>
+                    <CheckCircle2 color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
+                  </View>
+                  <ChevronRight color={themeTokens.colors.inkPrimary} size={18} />
+                </View>
+                <Text style={styles.tileValueDark}>{completedCount}</Text>
+                <Text style={styles.tileLabelDark}>Completed</Text>
+              </SurfaceCard>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.gridRow}>
@@ -57,7 +84,7 @@ export default function MoreScreen() {
                 <Trash2 color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
               </View>
               <Text style={styles.tileValueDark}>{trashCount}</Text>
-              <Text style={styles.tileLabelDark}>In Trash</Text>
+              <Text style={styles.tileLabelDark}>In Trash (2b)</Text>
             </SurfaceCard>
 
             <SurfaceCard style={styles.tile} tone="deep">
@@ -102,11 +129,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 14,
   },
+  tileTap: {
+    flex: 1,
+  },
   tile: {
     flex: 1,
     minHeight: 156,
     justifyContent: 'space-between',
     padding: 18,
+  },
+  tileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   iconCircleDark: {
     width: 46,

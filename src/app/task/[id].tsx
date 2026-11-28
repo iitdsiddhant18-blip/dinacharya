@@ -1,34 +1,53 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TaskForm } from '@/components/tasks/TaskForm';
+import { SubtasksChecklistSection } from '@/components/tasks/SubtasksChecklistSection';
+import { TaskForm, type TaskFormRelations } from '@/components/tasks/TaskForm';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import {
+  useProjects,
+  useTags,
+  useTaskDetailRelations,
+} from '@/hooks/use-organization';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskById } from '@/hooks/use-tasks';
-import { taskRepo } from '@/repositories';
+import { tagRepo, taskRepo } from '@/repositories';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 import type { TaskFormValues } from '@/utils/task-form';
 
 export default function EditTaskScreen() {
+  useStatusBarStyle('dark');
+
   const { id } = useLocalSearchParams<{ id: string }>();
   const task = useTaskById(id);
+  const { active: projects } = useProjects();
+  const allTags = useTags();
+  const {
+    subtasks,
+    checklist,
+    tags: taskTags,
+    subtaskProgress,
+    checklistProgress,
+  } = useTaskDetailRelations(id);
   const showUndoDelete = useUiStore((s) => s.showUndoDelete);
 
-  const handleUpdate = (values: TaskFormValues) => {
+  const handleUpdate = (values: TaskFormValues, relations: TaskFormRelations) => {
     if (!task) return;
     taskRepo.update(task.id, {
       title: values.title,
       notes: values.notes.trim() ? values.notes.trim() : null,
+      projectId: task.parentId === null ? relations.projectId : task.projectId,
       priority: values.priority,
       dueAt: values.dueAt,
       hasTime: values.hasTime,
       isPinned: values.isPinned,
     });
+    tagRepo.setTaskTags(task.id, relations.tagIds);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
   };
@@ -41,9 +60,10 @@ export default function EditTaskScreen() {
     router.back();
   };
 
+  const initialTagKey = taskTags.map((t) => t.id).join(',');
+
   return (
     <ScreenBackground variant="cream">
-      <StatusBar style="dark" />
       <SafeAreaView edges={['top']} style={styles.safe}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
@@ -56,7 +76,9 @@ export default function EditTaskScreen() {
             >
               <ChevronLeft color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>Task Details</Text>
+            <Text style={styles.headerTitle}>
+              {task?.parentId ? 'Subtask Details' : 'Task Details'}
+            </Text>
           </View>
         </View>
 
@@ -80,8 +102,13 @@ export default function EditTaskScreen() {
           </View>
         ) : (
           <TaskForm
-            key={task.id}
+            key={`${task.id}:${initialTagKey}`}
             mode="edit"
+            initialProjectId={task.projectId}
+            initialTagIds={taskTags.map((t) => t.id)}
+            projects={projects}
+            tags={allTags}
+            isSubtask={task.parentId !== null}
             initialValues={{
               title: task.title,
               notes: task.notes ?? '',
@@ -92,6 +119,15 @@ export default function EditTaskScreen() {
             }}
             onSubmit={handleUpdate}
             onDelete={handleDelete}
+            footer={
+              <SubtasksChecklistSection
+                task={task}
+                subtasks={subtasks}
+                checklist={checklist}
+                subtaskProgress={subtaskProgress}
+                checklistProgress={checklistProgress}
+              />
+            }
           />
         )}
       </SafeAreaView>

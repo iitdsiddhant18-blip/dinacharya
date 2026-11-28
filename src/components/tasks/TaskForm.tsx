@@ -10,6 +10,8 @@ import {
   Clock3,
   Flag,
   Pin,
+  Plus,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react-native';
@@ -26,8 +28,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ProjectIcon } from '@/components/ui/ProjectIcon';
+import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
+import type { ProjectRecord, TagRecord } from '@/db/types';
+import { tagRepo } from '@/repositories';
 import { MAX_TASK_TITLE_LENGTH } from '@/repositories/task-repo';
 import { themeTokens } from '@/theme/tokens';
+import { ORGANIZATION_COLOR_SWATCHES } from '@/utils/organization';
 import {
   buildDueTimestamp,
   PRIORITY_OPTIONS,
@@ -35,20 +42,42 @@ import {
   type TaskFormValues,
 } from '@/utils/task-form';
 
+export interface TaskFormRelations {
+  projectId: string;
+  tagIds: string[];
+}
+
 interface TaskFormProps {
   mode: 'create' | 'edit';
   initialValues?: Partial<TaskFormValues>;
-  onSubmit: (values: TaskFormValues) => void;
+  initialProjectId?: string;
+  initialTagIds?: string[];
+  projects: ProjectRecord[];
+  tags: TagRecord[];
+  isSubtask?: boolean;
+  onSubmit: (values: TaskFormValues, relations: TaskFormRelations) => void;
   onDelete?: () => void;
+  footer?: React.ReactNode;
 }
 
 export function TaskForm({
   mode,
   initialValues,
+  initialProjectId = DEFAULT_INBOX_PROJECT_ID,
+  initialTagIds = [],
+  projects,
+  tags,
+  isSubtask = false,
   onSubmit,
   onDelete,
+  footer,
 }: TaskFormProps) {
   const [pickerMode, setPickerMode] = useState<'date' | 'time' | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(initialTagIds);
+  const [showQuickTag, setShowQuickTag] = useState(false);
+  const [quickTagName, setQuickTagName] = useState('');
+  const [quickTagError, setQuickTagError] = useState<string | null>(null);
 
   const {
     control,
@@ -122,6 +151,35 @@ export function TaskForm({
     setValue('hasTime', false, { shouldValidate: true });
   };
 
+  const toggleTag = (tagId: string) => {
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+    );
+  };
+
+  const handleQuickCreateTag = () => {
+    const trimmed = quickTagName.trim();
+    if (!trimmed) return;
+    try {
+      setQuickTagError(null);
+      const color =
+        ORGANIZATION_COLOR_SWATCHES[tags.length % ORGANIZATION_COLOR_SWATCHES.length];
+      const created = tagRepo.create({ name: trimmed, color });
+      setSelectedTagIds((prev) => [...prev, created.id]);
+      setQuickTagName('');
+      setShowQuickTag(false);
+    } catch (err) {
+      setQuickTagError(err instanceof Error ? err.message : 'Could not create tag');
+    }
+  };
+
+  const submitForm = handleSubmit((values) => {
+    onSubmit(values, {
+      projectId: selectedProjectId,
+      tagIds: selectedTagIds,
+    });
+  });
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -187,6 +245,111 @@ export function TaskForm({
           {errors.notes ? (
             <Text style={styles.errorText}>{errors.notes.message}</Text>
           ) : null}
+        </View>
+
+        {!isSubtask && projects.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.fieldLabel}>Project</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalRow}
+            >
+              {projects.map((project) => {
+                const active = selectedProjectId === project.id;
+                return (
+                  <Pressable
+                    key={project.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Project ${project.name}`}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setSelectedProjectId(project.id)}
+                    style={[styles.sandPill, active && styles.pillActiveDark]}
+                  >
+                    <ProjectIcon
+                      name={project.icon}
+                      color={active ? themeTokens.colors.inkOnDark : project.color}
+                      size={14}
+                    />
+                    <Text style={[styles.pillText, active && styles.pillTextOnDark]}>
+                      {project.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.fieldLabel}>Tags</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Create a new tag"
+              activeOpacity={0.8}
+              onPress={() => setShowQuickTag((prev) => !prev)}
+              style={styles.inlineLinkBtn}
+            >
+              <Plus color={themeTokens.colors.inkPrimary} size={13} strokeWidth={2.4} />
+              <Text style={styles.inlineLinkText}>New tag</Text>
+            </TouchableOpacity>
+          </View>
+
+          {showQuickTag ? (
+            <View style={styles.quickTagRow}>
+              <TextInput
+                accessibilityLabel="New tag name"
+                placeholder="Tag name..."
+                placeholderTextColor={themeTokens.colors.inkSecondary}
+                value={quickTagName}
+                onChangeText={setQuickTagName}
+                onSubmitEditing={handleQuickCreateTag}
+                style={styles.quickTagInput}
+              />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Save new tag"
+                activeOpacity={0.85}
+                onPress={handleQuickCreateTag}
+                style={styles.quickTagSaveBtn}
+              >
+                <Text style={styles.quickTagSaveText}>Add</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+          {quickTagError ? <Text style={styles.errorText}>{quickTagError}</Text> : null}
+
+          <View style={styles.pillRow}>
+            {tags.length === 0 ? (
+              <Text style={styles.helperText}>
+                No tags yet. Tap “New tag” to add one.
+              </Text>
+            ) : (
+              tags.map((tag) => {
+                const selected = selectedTagIds.includes(tag.id);
+                return (
+                  <Pressable
+                    key={tag.id}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={`Tag ${tag.name}`}
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => toggleTag(tag.id)}
+                    style={[styles.sandPill, selected && styles.pillActiveDark]}
+                  >
+                    <Tag
+                      size={13}
+                      strokeWidth={2.2}
+                      color={selected ? themeTokens.colors.inkOnDark : tag.color}
+                    />
+                    <Text style={[styles.pillText, selected && styles.pillTextOnDark]}>
+                      {tag.name}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            )}
+          </View>
         </View>
 
         <View style={styles.section}>
@@ -388,7 +551,7 @@ export function TaskForm({
             activeOpacity={0.85}
             disabled={isSubmitting}
             onPress={() => {
-              handleSubmit(onSubmit)();
+              void submitForm();
             }}
             style={mode === 'create' ? styles.createCtaBtn : styles.saveCtaBtn}
           >
@@ -417,6 +580,8 @@ export function TaskForm({
             </TouchableOpacity>
           ) : null}
         </View>
+
+        {footer ? <View style={styles.footerWrap}>{footer}</View> : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -435,10 +600,62 @@ const styles = StyleSheet.create({
   section: {
     gap: 10,
   },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   fieldLabel: {
     color: themeTokens.colors.inkSecondary,
     fontSize: 13,
     fontWeight: '600',
+  },
+  inlineLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: themeTokens.colors.sandPill,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  inlineLinkText: {
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  quickTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  quickTagInput: {
+    flex: 1,
+    minHeight: 44,
+    backgroundColor: themeTokens.colors.cardCream,
+    borderWidth: 1,
+    borderColor: themeTokens.colors.borderWarm,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 14,
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 14,
+  },
+  quickTagSaveBtn: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: themeTokens.radius.pill,
+    backgroundColor: themeTokens.colors.accentOrange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickTagSaveText: {
+    color: themeTokens.colors.inkPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  horizontalRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
   titleInput: {
     backgroundColor: themeTokens.colors.cardCream,
@@ -463,7 +680,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: themeTokens.colors.inkPrimary,
-    minHeight: 104,
+    minHeight: 96,
   },
   helperRow: {
     flexDirection: 'row',
@@ -625,5 +842,9 @@ const styles = StyleSheet.create({
     color: themeTokens.colors.danger,
     fontSize: 14,
     fontWeight: '700',
+  },
+  footerWrap: {
+    marginHorizontal: -themeTokens.spacing.screenHorizontal,
+    marginTop: 8,
   },
 });

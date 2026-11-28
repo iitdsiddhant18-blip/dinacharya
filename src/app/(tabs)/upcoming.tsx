@@ -1,5 +1,4 @@
 import { router, useFocusEffect } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { CalendarRange, Plus } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -11,11 +10,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
 import type { TaskRecord } from '@/db/types';
+import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskViews } from '@/hooks/use-tasks';
 import { taskRepo } from '@/repositories';
 import { type UpcomingWindowDays, useUiStore } from '@/stores/ui-store';
@@ -25,7 +27,10 @@ import { groupUpcomingTasks } from '@/utils/task-grouping';
 const WINDOWS: UpcomingWindowDays[] = [7, 30];
 
 export default function UpcomingScreen() {
+  useStatusBarStyle('dark');
+
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [actionTask, setActionTask] = useState<TaskRecord | null>(null);
   const insets = useSafeAreaInsets();
   const upcomingDays = useUiStore((s) => s.upcomingDays);
   const setUpcomingDays = useUiStore((s) => s.setUpcomingDays);
@@ -38,6 +43,8 @@ export default function UpcomingScreen() {
   );
 
   const { upcoming } = useTaskViews(nowMs, upcomingDays);
+  const { active: activeProjects } = useProjects();
+  const badgesMap = useTaskBadgesMap();
 
   const sections = useMemo(
     () => groupUpcomingTasks(upcoming, nowMs),
@@ -53,6 +60,16 @@ export default function UpcomingScreen() {
     setNowMs(Date.now());
   };
 
+  const handleTogglePin = (task: TaskRecord) => {
+    taskRepo.togglePin(task.id);
+    setNowMs(Date.now());
+  };
+
+  const handleMoveProject = (task: TaskRecord, projectId: string) => {
+    taskRepo.update(task.id, { projectId });
+    setNowMs(Date.now());
+  };
+
   const handleDelete = (task: TaskRecord) => {
     taskRepo.softDelete(task.id);
     showUndoDelete(task.id, task.title);
@@ -63,7 +80,6 @@ export default function UpcomingScreen() {
 
   return (
     <ScreenBackground variant="cream">
-      <StatusBar style="dark" />
       <SafeAreaView edges={['top']} style={styles.safe}>
         <SectionList
           sections={sections}
@@ -114,7 +130,9 @@ export default function UpcomingScreen() {
             <TaskCard
               task={item}
               referenceMs={nowMs}
+              badges={badgesMap.get(item.id)}
               onPress={handleOpenTask}
+              onLongPress={setActionTask}
               onToggleDone={handleToggleDone}
               onDelete={handleDelete}
             />
@@ -153,6 +171,17 @@ export default function UpcomingScreen() {
         >
           <Plus color={themeTokens.colors.inkPrimary} size={26} strokeWidth={2.5} />
         </TouchableOpacity>
+
+        <TaskActionSheet
+          task={actionTask}
+          projects={activeProjects}
+          onClose={() => setActionTask(null)}
+          onTogglePin={handleTogglePin}
+          onToggleDone={handleToggleDone}
+          onMoveProject={handleMoveProject}
+          onEdit={handleOpenTask}
+          onDelete={handleDelete}
+        />
       </SafeAreaView>
     </ScreenBackground>
   );

@@ -1,7 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import {
   Check,
+  CheckSquare,
   Clock3,
+  Folder,
+  GitBranch,
   Pin,
   RotateCcw,
   Trash2,
@@ -17,7 +20,9 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { TaskRecord } from '@/db/types';
+import type { TaskBadges } from '@/hooks/use-organization';
 import { themeTokens } from '@/theme/tokens';
 import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
 import { resolveTaskCardTheme } from '@/utils/task-theme';
@@ -25,7 +30,10 @@ import { resolveTaskCardTheme } from '@/utils/task-theme';
 interface TaskCardProps {
   task: TaskRecord;
   referenceMs: number;
+  badges?: TaskBadges;
+  hideProjectBadge?: boolean;
   onPress: (task: TaskRecord) => void;
+  onLongPress?: (task: TaskRecord) => void;
   onToggleDone: (task: TaskRecord) => void;
   onDelete: (task: TaskRecord) => void;
 }
@@ -33,11 +41,14 @@ interface TaskCardProps {
 export function TaskCard({
   task,
   referenceMs,
+  badges,
+  hideProjectBadge = false,
   onPress,
+  onLongPress,
   onToggleDone,
   onDelete,
 }: TaskCardProps) {
-  const swipeableRef = useRef<SwipeableMethods>(null);
+  const swipeableRef = useRef<SwipeableMethods | null>(null);
   const isDone = task.status === 'done';
   const cardTheme = resolveTaskCardTheme(task, referenceMs);
   const priorityMeta = getPriorityMeta(task.priority);
@@ -56,6 +67,12 @@ export function TaskCard({
   const handleToggle = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onToggleDone(task);
+  };
+
+  const handleLongPress = () => {
+    if (!onLongPress) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    onLongPress(task);
   };
 
   const handleSwipeOpen = (direction: 'left' | 'right') => {
@@ -93,6 +110,20 @@ export function TaskCard({
       : isDone
         ? 'Done'
         : 'Anytime';
+
+  const showProject =
+    !hideProjectBadge &&
+    badges?.project !== undefined &&
+    badges.project.id !== DEFAULT_INBOX_PROJECT_ID;
+  const visibleTags = badges?.tags.slice(0, 2) ?? [];
+  const hasSubtasks = (badges?.subtaskTotal ?? 0) > 0;
+  const hasChecklist = (badges?.checklistTotal ?? 0) > 0;
+  const hasBadgesRow = showProject || visibleTags.length > 0 || hasSubtasks || hasChecklist;
+
+  const chipBg =
+    cardTheme.tone === 'cream' || cardTheme.tone === 'mint'
+      ? 'rgba(26, 30, 23, 0.1)'
+      : 'rgba(244, 242, 232, 0.16)';
 
   return (
     <Animated.View layout={LinearTransition.springify().damping(18).stiffness(180)}>
@@ -137,6 +168,8 @@ export function TaskCard({
             accessibilityRole="button"
             accessibilityLabel={`Edit ${task.title}`}
             onPress={() => onPress(task)}
+            onLongPress={handleLongPress}
+            delayLongPress={260}
             style={styles.bodyHitTarget}
           >
             <Animated.View style={[styles.bodyRow, contentAnimatedStyle]}>
@@ -168,11 +201,57 @@ export function TaskCard({
 
                 {task.notes ? (
                   <Text
-                    numberOfLines={2}
+                    numberOfLines={1}
                     style={[styles.notesPreview, { color: cardTheme.notesColor }]}
                   >
                     {task.notes}
                   </Text>
+                ) : null}
+
+                {hasBadgesRow ? (
+                  <View style={styles.badgesRow}>
+                    {showProject && badges?.project ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Folder color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {badges.project.name}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasSubtasks && badges ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <GitBranch color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
+                          {badges.subtaskDone}/{badges.subtaskTotal}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasChecklist && badges ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <CheckSquare color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
+                          {badges.checklistDone}/{badges.checklistTotal}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {visibleTags.map((tag) => (
+                      <View key={tag.id} style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {tag.name}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 ) : null}
               </View>
 
@@ -277,6 +356,30 @@ const styles = StyleSheet.create({
   notesPreview: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    maxWidth: 118,
+  },
+  metaChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  tagDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   pillBadge: {
     borderRadius: themeTokens.radius.pill,

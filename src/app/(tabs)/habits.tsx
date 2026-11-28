@@ -1,19 +1,19 @@
-import { StatusBar } from 'expo-status-bar';
 import { Flame } from 'lucide-react-native';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useWorkspaceSummary } from '@/hooks/use-tasks';
 import { themeTokens } from '@/theme/tokens';
 
 export default function HabitsScreen() {
+  useStatusBarStyle('light');
   const { habitCount } = useWorkspaceSummary();
 
   return (
     <ScreenBackground variant="oliveDark">
-      <StatusBar style="light" />
       <SafeAreaView edges={['top']} style={styles.safe}>
         <ScrollView
           contentContainerStyle={styles.content}
