@@ -3,6 +3,7 @@ import { RotateCcw } from 'lucide-react-native';
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppTheme } from '@/hooks/use-app-theme';
 import { taskRepo } from '@/repositories';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
@@ -10,6 +11,7 @@ import { themeTokens } from '@/theme/tokens';
 const AUTO_DISMISS_MS = 4500;
 
 export function UndoSnackbar() {
+  const theme = useAppTheme();
   const undoToast = useUiStore((s) => s.undoToast);
   const clearUndoToast = useUiStore((s) => s.clearUndoToast);
   const insets = useSafeAreaInsets();
@@ -39,19 +41,24 @@ export function UndoSnackbar() {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottomPosition }]}>
-      <View accessibilityLiveRegion="polite" style={styles.bar}>
-        <Text numberOfLines={1} style={styles.message}>
+      <View
+        accessibilityLiveRegion="polite"
+        style={[styles.bar, { backgroundColor: theme.colors.canvasDeep }]}
+      >
+        <Text numberOfLines={1} style={[styles.message, { color: theme.colors.inkOnDark }]}>
           Deleted “{undoToast.title}”
         </Text>
         <TouchableOpacity
-          accessibilityLabel={`Undo deleting ${undoToast.title}`}
           accessibilityRole="button"
+          accessibilityLabel={`Undo deleting ${undoToast.title}`}
           activeOpacity={0.82}
           onPress={handleUndo}
-          style={styles.undoBtn}
+          style={[styles.undoBtn, { backgroundColor: theme.colors.accent }]}
         >
-          <RotateCcw color={themeTokens.colors.inkPrimary} size={15} strokeWidth={2.2} />
-          <Text style={styles.undoText}>Undo</Text>
+          <RotateCcw color={theme.colors.inkOnAccent} size={15} strokeWidth={2.2} />
+          <Text style={[styles.undoText, { color: theme.colors.inkOnAccent }]}>
+            Undo
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -74,7 +81,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    backgroundColor: themeTokens.colors.canvasDeep,
     borderRadius: themeTokens.radius.pill,
     paddingLeft: 18,
     paddingRight: 8,
@@ -87,7 +93,6 @@ const styles = StyleSheet.create({
   },
   message: {
     flex: 1,
-    color: themeTokens.colors.inkOnDark,
     fontSize: 13,
     fontWeight: '500',
   },
@@ -98,12 +103,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: themeTokens.colors.accentOrange,
     borderRadius: themeTokens.radius.pill,
     paddingHorizontal: 14,
   },
   undoText: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
     fontWeight: '700',
   },

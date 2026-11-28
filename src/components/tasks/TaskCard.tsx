@@ -1,3 +1,10 @@
+import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
+import type { TaskRecord } from '@/db/types';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import type { TaskBadges } from '@/hooks/use-organization';
+import { themeTokens } from '@/theme/tokens';
+import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
+import { resolveTaskCardTheme } from '@/utils/task-theme';
 import * as Haptics from 'expo-haptics';
 import {
   Check,
@@ -9,7 +16,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
@@ -20,12 +27,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
-import type { TaskRecord } from '@/db/types';
-import type { TaskBadges } from '@/hooks/use-organization';
-import { themeTokens } from '@/theme/tokens';
-import { formatTaskDueLabel, getPriorityMeta } from '@/utils/task-form';
-import { resolveTaskCardTheme } from '@/utils/task-theme';
 
 interface TaskCardProps {
   task: TaskRecord;
@@ -49,8 +50,9 @@ export function TaskCard({
   onDelete,
 }: TaskCardProps) {
   const swipeableRef = useRef<SwipeableMethods | null>(null);
+  const theme = useAppTheme();
   const isDone = task.status === 'done';
-  const cardTheme = resolveTaskCardTheme(task, referenceMs);
+  const cardTheme = resolveTaskCardTheme(task, referenceMs, theme.colors);
   const priorityMeta = getPriorityMeta(task.priority);
   const dueInfo = formatTaskDueLabel(task.dueAt, task.hasTime, referenceMs);
 
@@ -65,13 +67,13 @@ export function TaskCard({
   }));
 
   const handleToggle = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
     onToggleDone(task);
   };
 
   const handleLongPress = () => {
     if (!onLongPress) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
     onLongPress(task);
   };
 
@@ -80,7 +82,7 @@ export function TaskCard({
     if (direction === 'left') {
       handleToggle();
     } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => { });
       onDelete(task);
     }
   };
@@ -121,7 +123,7 @@ export function TaskCard({
   const hasBadgesRow = showProject || visibleTags.length > 0 || hasSubtasks || hasChecklist;
 
   const chipBg =
-    cardTheme.tone === 'cream' || cardTheme.tone === 'mint'
+    !theme.isDark && (cardTheme.tone === 'cream' || cardTheme.tone === 'mint')
       ? 'rgba(26, 30, 23, 0.1)'
       : 'rgba(244, 242, 232, 0.16)';
 

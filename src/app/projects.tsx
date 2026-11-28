@@ -27,6 +27,7 @@ import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { ProjectRecord, TagRecord } from '@/db/types';
+import { useAppTheme } from '@/hooks/use-app-theme';
 import { useProjects, useTags } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { projectRepo, tagRepo } from '@/repositories';
@@ -38,7 +39,8 @@ import {
 } from '@/utils/organization';
 
 export default function ProjectsHubScreen() {
-  useStatusBarStyle('light');
+  const theme = useAppTheme();
+  useStatusBarStyle(theme.statusBarSecondary);
 
   const { active, archived, openCountByProject } = useProjects();
   const tags = useTags();

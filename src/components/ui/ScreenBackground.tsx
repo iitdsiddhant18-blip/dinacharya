@@ -1,6 +1,6 @@
+import { useAppTheme } from '@/hooks/use-app-theme';
 import React from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
-import { themeTokens } from '@/theme/tokens';
 
 interface ScreenBackgroundProps extends ViewProps {
   children: React.ReactNode;
@@ -13,15 +13,14 @@ export function ScreenBackground({
   style,
   ...rest
 }: ScreenBackgroundProps) {
+  const theme = useAppTheme();
+  const backgroundColor =
+    variant === 'oliveDark'
+      ? theme.colors.canvasSecondary
+      : theme.colors.canvasPrimary;
+
   return (
-    <View
-      style={[
-        styles.container,
-        variant === 'oliveDark' ? styles.oliveDark : styles.cream,
-        style,
-      ]}
-      {...rest}
-    >
+    <View style={[styles.container, { backgroundColor }, style]} {...rest}>
       {children}
     </View>
   );
@@ -30,11 +29,5 @@ export function ScreenBackground({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  cream: {
-    backgroundColor: themeTokens.colors.canvasCream,
-  },
-  oliveDark: {
-    backgroundColor: themeTokens.colors.canvasOliveDark,
   },
 });

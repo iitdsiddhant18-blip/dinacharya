@@ -1,15 +1,16 @@
-import { format } from 'date-fns';
-import { CalendarDays } from 'lucide-react-native';
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useAppTheme } from '@/hooks/use-app-theme';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { themeTokens } from '@/theme/tokens';
+import { format } from 'date-fns';
+import { CalendarDays } from 'lucide-react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CalendarScreen() {
-  useStatusBarStyle('light');
+  const theme = useAppTheme();
+  useStatusBarStyle(theme.statusBarSecondary);
   const now = new Date();
 
   return (
@@ -20,16 +21,20 @@ export default function CalendarScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View>
-            <Text style={styles.title}>Calendar</Text>
-            <Text style={styles.subtitle}>{format(now, 'MMMM yyyy')}</Text>
+            <Text style={[styles.title, { color: theme.colors.inkOnDark }]}>Calendar</Text>
+            <Text style={[styles.subtitle, { color: theme.colors.inkOnDarkMuted }]}>
+              {format(now, 'MMMM yyyy')}
+            </Text>
           </View>
 
           <SurfaceCard style={styles.card} tone="cream">
-            <View style={styles.iconCircle}>
-              <CalendarDays color={themeTokens.colors.inkPrimary} size={22} strokeWidth={1.9} />
+            <View style={[styles.iconCircle, { backgroundColor: theme.colors.cardMint }]}>
+              <CalendarDays color={theme.colors.inkPrimary} size={22} strokeWidth={1.9} />
             </View>
-            <Text style={styles.cardTitle}>Daily planner & timeline</Text>
-            <Text style={styles.cardSubtitle}>
+            <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+              Daily planner & timeline
+            </Text>
+            <Text style={[styles.cardSubtitle, { color: theme.colors.inkSecondary }]}>
               Month dot markers and the timed daily planner timeline arrive in Phase 4a.
             </Text>
           </SurfaceCard>
@@ -51,14 +56,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: themeTokens.fonts.display,
-    color: themeTokens.colors.inkOnDark,
     fontSize: 30,
     fontWeight: '700',
     letterSpacing: -0.5,
   },
   subtitle: {
     marginTop: 4,
-    color: themeTokens.colors.inkOnDarkMuted,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -71,19 +74,16 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: themeTokens.colors.cardMint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardTitle: {
     marginTop: 6,
     fontFamily: themeTokens.fonts.display,
-    color: themeTokens.colors.inkPrimary,
     fontSize: 18,
     fontWeight: '700',
   },
   cardSubtitle: {
-    color: themeTokens.colors.inkSecondary,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,

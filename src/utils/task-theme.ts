@@ -1,4 +1,5 @@
 import type { TaskRecord } from '@/db/types';
+import type { AppTheme } from '@/theme/palettes';
 import { themeTokens } from '@/theme/tokens';
 
 export type TaskCardTone = 'cream' | 'mint' | 'olive' | 'taupe';
@@ -18,9 +19,41 @@ export interface ResolvedTaskCardTheme {
   isUrgentBadge: boolean;
 }
 
+type CardColorSource = Pick<
+  AppTheme['colors'],
+  | 'cardCream'
+  | 'cardMint'
+  | 'cardOlive'
+  | 'cardTaupe'
+  | 'canvasDeep'
+  | 'olivePillDark'
+  | 'accent'
+  | 'inkOnAccent'
+  | 'inkPrimary'
+  | 'inkSecondary'
+  | 'inkOnDark'
+  | 'inkOnDarkMuted'
+>;
+
+const DEFAULT_LIGHT_SOURCE: CardColorSource = {
+  cardCream: themeTokens.colors.cardCream,
+  cardMint: themeTokens.colors.cardMint,
+  cardOlive: themeTokens.colors.cardOlive,
+  cardTaupe: themeTokens.colors.cardTaupe,
+  canvasDeep: themeTokens.colors.canvasDeep,
+  olivePillDark: themeTokens.colors.olivePillDark,
+  accent: themeTokens.colors.accentOrange,
+  inkOnAccent: themeTokens.colors.inkPrimary,
+  inkPrimary: themeTokens.colors.inkPrimary,
+  inkSecondary: themeTokens.colors.inkSecondary,
+  inkOnDark: themeTokens.colors.inkOnDark,
+  inkOnDarkMuted: themeTokens.colors.inkOnDarkMuted,
+};
+
 export function resolveTaskCardTheme(
   task: Pick<TaskRecord, 'status' | 'dueAt' | 'hasTime' | 'priority' | 'isPinned'>,
-  referenceMs: number
+  referenceMs: number,
+  palette: CardColorSource = DEFAULT_LIGHT_SOURCE
 ): ResolvedTaskCardTheme {
   const isDone = task.status === 'done';
   const isOverdue = !isDone && task.dueAt !== null && task.dueAt < referenceMs;
@@ -29,53 +62,58 @@ export function resolveTaskCardTheme(
   if (isDone) {
     return {
       tone: 'olive',
-      cardBg: themeTokens.colors.cardOlive,
+      cardBg: palette.cardOlive,
       eyebrowLabel: 'Completed',
-      eyebrowColor: themeTokens.colors.inkOnDarkMuted,
-      titleColor: themeTokens.colors.inkOnDark,
-      notesColor: themeTokens.colors.inkOnDarkMuted,
-      badgeBg: themeTokens.colors.olivePillDark,
-      badgeTextColor: themeTokens.colors.inkOnDark,
-      checkboxBorder: themeTokens.colors.inkOnDark,
-      checkboxFill: themeTokens.colors.canvasDeep,
-      checkboxCheckColor: themeTokens.colors.inkOnDark,
+      eyebrowColor: palette.inkOnDarkMuted,
+      titleColor: palette.inkOnDark,
+      notesColor: palette.inkOnDarkMuted,
+      badgeBg: palette.olivePillDark,
+      badgeTextColor: palette.inkOnDark,
+      checkboxBorder: palette.inkOnDark,
+      checkboxFill: palette.canvasDeep,
+      checkboxCheckColor: palette.inkOnDark,
       isUrgentBadge: false,
     };
   }
 
-  // 2. Overdue tasks: charcoal-taupe card with vibrant tangerine badge
+  // 2. Overdue tasks: charcoal-taupe card with vibrant accent badge
   if (isOverdue) {
     return {
       tone: 'taupe',
-      cardBg: themeTokens.colors.cardTaupe,
+      cardBg: palette.cardTaupe,
       eyebrowLabel: task.isPinned ? 'Pinned · Overdue' : 'Overdue',
-      eyebrowColor: themeTokens.colors.inkOnDarkMuted,
-      titleColor: themeTokens.colors.inkOnDark,
-      notesColor: themeTokens.colors.inkOnDarkMuted,
-      badgeBg: themeTokens.colors.accentOrange,
-      badgeTextColor: themeTokens.colors.inkPrimary,
-      checkboxBorder: themeTokens.colors.inkOnDark,
-      checkboxFill: themeTokens.colors.accentOrange,
-      checkboxCheckColor: themeTokens.colors.inkPrimary,
+      eyebrowColor: palette.inkOnDarkMuted,
+      titleColor: palette.inkOnDark,
+      notesColor: palette.inkOnDarkMuted,
+      badgeBg: palette.accent,
+      badgeTextColor: palette.inkOnAccent,
+      checkboxBorder: palette.inkOnDark,
+      checkboxFill: palette.accent,
+      checkboxCheckColor: palette.inkOnAccent,
       isUrgentBadge: true,
     };
   }
 
-  // 3. Pinned or High Priority (P3): bright warm cream card
+  // 3. Pinned or High Priority (P3): bright warm cream (or elevated dark) card
   if (task.isPinned || task.priority === 3) {
     const isHigh = task.priority === 3;
     return {
       tone: 'cream',
-      cardBg: themeTokens.colors.cardCream,
-      eyebrowLabel: task.isPinned && isHigh ? 'Pinned · High' : task.isPinned ? 'Pinned' : 'High Priority',
-      eyebrowColor: themeTokens.colors.inkSecondary,
-      titleColor: themeTokens.colors.inkPrimary,
-      notesColor: themeTokens.colors.inkSecondary,
-      badgeBg: isHigh ? themeTokens.colors.accentOrange : themeTokens.colors.cardOlive,
-      badgeTextColor: isHigh ? themeTokens.colors.inkPrimary : themeTokens.colors.inkOnDark,
-      checkboxBorder: themeTokens.colors.canvasDeep,
-      checkboxFill: themeTokens.colors.canvasDeep,
-      checkboxCheckColor: themeTokens.colors.inkOnDark,
+      cardBg: palette.cardCream,
+      eyebrowLabel:
+        task.isPinned && isHigh
+          ? 'Pinned · High'
+          : task.isPinned
+            ? 'Pinned'
+            : 'High Priority',
+      eyebrowColor: palette.inkSecondary,
+      titleColor: palette.inkPrimary,
+      notesColor: palette.inkSecondary,
+      badgeBg: isHigh ? palette.accent : palette.cardOlive,
+      badgeTextColor: isHigh ? palette.inkOnAccent : palette.inkOnDark,
+      checkboxBorder: palette.inkPrimary,
+      checkboxFill: palette.canvasDeep,
+      checkboxCheckColor: palette.inkOnDark,
       isUrgentBadge: isHigh,
     };
   }
@@ -84,16 +122,16 @@ export function resolveTaskCardTheme(
   if (task.priority === 2 || task.hasTime) {
     return {
       tone: 'mint',
-      cardBg: themeTokens.colors.cardMint,
+      cardBg: palette.cardMint,
       eyebrowLabel: task.priority === 2 ? 'Medium Priority' : 'Scheduled',
-      eyebrowColor: themeTokens.colors.inkPrimary,
-      titleColor: themeTokens.colors.inkPrimary,
-      notesColor: themeTokens.colors.inkPrimary,
-      badgeBg: themeTokens.colors.cardCream,
-      badgeTextColor: themeTokens.colors.inkPrimary,
-      checkboxBorder: themeTokens.colors.inkPrimary,
-      checkboxFill: themeTokens.colors.canvasDeep,
-      checkboxCheckColor: themeTokens.colors.inkOnDark,
+      eyebrowColor: palette.inkPrimary,
+      titleColor: palette.inkPrimary,
+      notesColor: palette.inkPrimary,
+      badgeBg: palette.cardCream,
+      badgeTextColor: palette.inkPrimary,
+      checkboxBorder: palette.inkPrimary,
+      checkboxFill: palette.canvasDeep,
+      checkboxCheckColor: palette.inkOnDark,
       isUrgentBadge: false,
     };
   }
@@ -101,16 +139,16 @@ export function resolveTaskCardTheme(
   // 5. Standard / Low Priority tasks: muted sage-olive card
   return {
     tone: 'olive',
-    cardBg: themeTokens.colors.cardOlive,
+    cardBg: palette.cardOlive,
     eyebrowLabel: task.priority === 1 ? 'Low Priority' : 'Inbox Task',
-    eyebrowColor: themeTokens.colors.inkOnDarkMuted,
-    titleColor: themeTokens.colors.inkOnDark,
-    notesColor: themeTokens.colors.inkOnDarkMuted,
-    badgeBg: themeTokens.colors.olivePillDark,
-    badgeTextColor: themeTokens.colors.inkOnDark,
-    checkboxBorder: themeTokens.colors.inkOnDark,
-    checkboxFill: themeTokens.colors.canvasDeep,
-    checkboxCheckColor: themeTokens.colors.inkOnDark,
+    eyebrowColor: palette.inkOnDarkMuted,
+    titleColor: palette.inkOnDark,
+    notesColor: palette.inkOnDarkMuted,
+    badgeBg: palette.olivePillDark,
+    badgeTextColor: palette.inkOnDark,
+    checkboxBorder: palette.inkOnDark,
+    checkboxFill: palette.canvasDeep,
+    checkboxCheckColor: palette.inkOnDark,
     isUrgentBadge: false,
   };
 }

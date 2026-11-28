@@ -22,11 +22,15 @@ export default function RootLayout() {
         <DatabaseProvider>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
+            <Stack.Screen name="onboarding" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="task/new" />
             <Stack.Screen name="task/[id]" />
             <Stack.Screen name="projects" />
             <Stack.Screen name="project/[id]" />
+            <Stack.Screen name="search" />
+            <Stack.Screen name="trash" />
+            <Stack.Screen name="settings" />
           </Stack>
         </DatabaseProvider>
       </SafeAreaProvider>

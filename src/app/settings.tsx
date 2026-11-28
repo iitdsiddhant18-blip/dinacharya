@@ -1,0 +1,556 @@
+import Constants from 'expo-constants';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import {
+  BellRing,
+  Check,
+  ChevronLeft,
+  ExternalLink,
+  Info,
+  Palette,
+  RotateCcw,
+} from 'lucide-react-native';
+import React from 'react';
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenBackground } from '@/components/ui/ScreenBackground';
+import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
+import { settingsRepo, type AppPreferences } from '@/repositories';
+import { useThemeStore } from '@/stores/theme-store';
+import {
+  ACCENT_PRESETS,
+  type AccentColorKey,
+  type ThemeMode,
+} from '@/theme/palettes';
+import { themeTokens } from '@/theme/tokens';
+
+const THEME_OPTIONS: { key: ThemeMode; label: string }[] = [
+  { key: 'system', label: 'System' },
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+  { key: 'amoled', label: 'AMOLED' },
+];
+
+const REMINDER_OFFSETS = [0, 5, 15, 30, 60] as const;
+const SUMMARY_TIMES = ['07:00', '08:00', '09:00'] as const;
+const EVENING_TIMES = ['20:00', '21:00', '22:00'] as const;
+
+export default function SettingsScreen() {
+  const theme = useAppTheme();
+  useStatusBarStyle(theme.statusBarPrimary);
+
+  const preferences = useThemeStore((s) => s.preferences);
+  const setPreferences = useThemeStore((s) => s.setPreferences);
+  const appVersion = Constants.expoConfig?.version ?? 'unknown';
+
+  const applyPatch = (patch: Partial<AppPreferences>) => {
+    const updated = settingsRepo.updatePreferences(patch);
+    setPreferences(updated);
+    Haptics.selectionAsync().catch(() => {});
+  };
+
+  const handleSelectTheme = (mode: ThemeMode) => {
+    applyPatch({ themeMode: mode });
+  };
+
+  const handleSelectAccent = (accentKey: AccentColorKey) => {
+    applyPatch({ accentKey });
+  };
+
+  const handleOpenAndroidSettings = () => {
+    Linking.openSettings().catch(() => {});
+  };
+
+  return (
+    <ScreenBackground variant="cream">
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            activeOpacity={0.8}
+            onPress={() => router.back()}
+            style={[styles.backBtn, { borderColor: theme.colors.inkPrimary }]}
+          >
+            <ChevronLeft color={theme.colors.inkPrimary} size={22} strokeWidth={2} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: theme.colors.inkPrimary }]}>
+            Settings
+          </Text>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
+            <View style={styles.cardHeader}>
+              <Palette color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+                Appearance
+              </Text>
+            </View>
+
+            <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
+              Theme mode
+            </Text>
+            <View style={styles.pillRow}>
+              {THEME_OPTIONS.map((opt) => {
+                const active = preferences.themeMode === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Theme mode ${opt.label}`}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => handleSelectTheme(opt.key)}
+                    style={[
+                      styles.pill,
+                      {
+                        backgroundColor: active
+                          ? theme.colors.accent
+                          : theme.colors.sandPill,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        {
+                          color: active
+                            ? theme.colors.inkOnAccent
+                            : theme.colors.inkPrimary,
+                        },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
+              Accent color
+            </Text>
+            <View style={styles.swatchRow}>
+              {ACCENT_PRESETS.map((preset) => {
+                const selected = preferences.accentKey === preset.key;
+                return (
+                  <TouchableOpacity
+                    key={preset.key}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Accent ${preset.label}`}
+                    accessibilityState={{ selected }}
+                    activeOpacity={0.85}
+                    onPress={() => handleSelectAccent(preset.key)}
+                    style={[styles.swatch, { backgroundColor: preset.hex }]}
+                  >
+                    {selected ? (
+                      <Check color={preset.inkOnAccent} size={18} strokeWidth={2.8} />
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </SurfaceCard>
+
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
+            <View style={styles.cardHeader}>
+              <BellRing color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+                Routine & Reminders
+              </Text>
+            </View>
+
+            <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
+              Default reminder lead time
+            </Text>
+            <View style={styles.pillRow}>
+              {REMINDER_OFFSETS.map((min) => {
+                const active = preferences.defaultReminderOffsetMin === min;
+                return (
+                  <Pressable
+                    key={min}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Remind ${min} minutes before`}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => applyPatch({ defaultReminderOffsetMin: min })}
+                    style={[
+                      styles.pill,
+                      {
+                        backgroundColor: active
+                          ? theme.colors.olivePillDark
+                          : theme.colors.sandPill,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        {
+                          color: active
+                            ? theme.colors.inkOnDark
+                            : theme.colors.inkPrimary,
+                        },
+                      ]}
+                    >
+                      {min === 0 ? 'At time' : `${min}m`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
+              Week starts on
+            </Text>
+            <View style={styles.pillRow}>
+              {(['monday', 'sunday'] as const).map((day) => {
+                const active = preferences.weekStartDay === day;
+                return (
+                  <Pressable
+                    key={day}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Week starts on ${day}`}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => applyPatch({ weekStartDay: day })}
+                    style={[
+                      styles.pill,
+                      {
+                        backgroundColor: active
+                          ? theme.colors.olivePillDark
+                          : theme.colors.sandPill,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        {
+                          color: active
+                            ? theme.colors.inkOnDark
+                            : theme.colors.inkPrimary,
+                        },
+                      ]}
+                    >
+                      {day === 'monday' ? 'Monday' : 'Sunday'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
+              Daily summary time (scheduled in Phase 3b)
+            </Text>
+            <View style={styles.pillRow}>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Toggle daily summary"
+                accessibilityState={{ checked: preferences.dailySummaryEnabled }}
+                onPress={() =>
+                  applyPatch({
+                    dailySummaryEnabled: !preferences.dailySummaryEnabled,
+                  })
+                }
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: preferences.dailySummaryEnabled
+                      ? theme.colors.accent
+                      : theme.colors.sandPill,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillText,
+                    {
+                      color: preferences.dailySummaryEnabled
+                        ? theme.colors.inkOnAccent
+                        : theme.colors.inkPrimary,
+                    },
+                  ]}
+                >
+                  {preferences.dailySummaryEnabled ? 'On' : 'Off'}
+                </Text>
+              </Pressable>
+
+              {preferences.dailySummaryEnabled
+                ? SUMMARY_TIMES.map((time) => {
+                    const active = preferences.dailySummaryTime === time;
+                    return (
+                      <Pressable
+                        key={time}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Daily summary ${time}`}
+                        accessibilityState={{ selected: active }}
+                        onPress={() => applyPatch({ dailySummaryTime: time })}
+                        style={[
+                          styles.pill,
+                          {
+                            backgroundColor: active
+                              ? theme.colors.olivePillDark
+                              : theme.colors.sandPill,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pillText,
+                            {
+                              color: active
+                                ? theme.colors.inkOnDark
+                                : theme.colors.inkPrimary,
+                            },
+                          ]}
+                        >
+                          {time}
+                        </Text>
+                      </Pressable>
+                    );
+                  })
+                : null}
+            </View>
+
+            <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
+              Evening review time
+            </Text>
+            <View style={styles.pillRow}>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Toggle evening review"
+                accessibilityState={{ checked: preferences.eveningReviewEnabled }}
+                onPress={() =>
+                  applyPatch({
+                    eveningReviewEnabled: !preferences.eveningReviewEnabled,
+                  })
+                }
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: preferences.eveningReviewEnabled
+                      ? theme.colors.accent
+                      : theme.colors.sandPill,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillText,
+                    {
+                      color: preferences.eveningReviewEnabled
+                        ? theme.colors.inkOnAccent
+                        : theme.colors.inkPrimary,
+                    },
+                  ]}
+                >
+                  {preferences.eveningReviewEnabled ? 'On' : 'Off'}
+                </Text>
+              </Pressable>
+
+              {preferences.eveningReviewEnabled
+                ? EVENING_TIMES.map((time) => {
+                    const active = preferences.eveningReviewTime === time;
+                    return (
+                      <Pressable
+                        key={time}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Evening review ${time}`}
+                        accessibilityState={{ selected: active }}
+                        onPress={() => applyPatch({ eveningReviewTime: time })}
+                        style={[
+                          styles.pill,
+                          {
+                            backgroundColor: active
+                              ? theme.colors.olivePillDark
+                              : theme.colors.sandPill,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pillText,
+                            {
+                              color: active
+                                ? theme.colors.inkOnDark
+                                : theme.colors.inkPrimary,
+                            },
+                          ]}
+                        >
+                          {time}
+                        </Text>
+                      </Pressable>
+                    );
+                  })
+                : null}
+            </View>
+          </SurfaceCard>
+
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
+            <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+              Android & OPPO Battery Guide
+            </Text>
+            <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+              To ensure reminders fire on time even when Dinacharya is closed on ColorOS / Android:
+              {'\n'}1. Open App Info → Battery usage → Allow background activity.
+              {'\n'}2. Disable battery optimization for Dinacharya.
+              {'\n'}3. Enable Auto-launch so alarms survive device reboots.
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open Android app settings"
+              activeOpacity={0.85}
+              onPress={handleOpenAndroidSettings}
+              style={[styles.actionBtn, { backgroundColor: theme.colors.sandPill }]}
+            >
+              <ExternalLink color={theme.colors.inkPrimary} size={16} strokeWidth={2.2} />
+              <Text style={[styles.pillText, { color: theme.colors.inkPrimary }]}>
+                Open Device App Settings
+              </Text>
+            </TouchableOpacity>
+          </SurfaceCard>
+
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
+            <View style={styles.cardHeader}>
+              <Info color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+                About Dinacharya
+              </Text>
+            </View>
+            <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+              Version {appVersion} · 100% Local-first SQLite · Offline by design.
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Replay welcome onboarding"
+              activeOpacity={0.85}
+              onPress={() => router.push('/onboarding')}
+              style={[styles.actionBtn, { backgroundColor: theme.colors.sandPill }]}
+            >
+              <RotateCcw color={theme.colors.inkPrimary} size={16} strokeWidth={2.2} />
+              <Text style={[styles.pillText, { color: theme.colors.inkPrimary }]}>
+                Replay Onboarding
+              </Text>
+            </TouchableOpacity>
+          </SurfaceCard>
+        </ScrollView>
+      </SafeAreaView>
+    </ScreenBackground>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: themeTokens.spacing.screenHorizontal,
+    paddingVertical: themeTokens.spacing.md,
+  },
+  backBtn: {
+    width: themeTokens.touchTargetMin,
+    height: themeTokens.touchTargetMin,
+    borderRadius: themeTokens.radius.pill,
+    borderWidth: 1.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontFamily: themeTokens.fonts.display,
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  content: {
+    paddingHorizontal: themeTokens.spacing.screenHorizontal,
+    paddingTop: 6,
+    paddingBottom: 48,
+    gap: 16,
+  },
+  card: {
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cardTitle: {
+    fontFamily: themeTokens.fonts.display,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginTop: 4,
+  },
+  pillRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  pill: {
+    minHeight: 40,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  swatch: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bodyText: {
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  actionBtn: {
+    minHeight: themeTokens.touchTargetMin,
+    borderRadius: themeTokens.radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+});

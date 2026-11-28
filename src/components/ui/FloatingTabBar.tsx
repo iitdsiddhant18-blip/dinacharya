@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DOCK_TABS } from '@/components/ui/tab-config';
+import { useAppTheme } from '@/hooks/use-app-theme';
 import { themeTokens } from '@/theme/tokens';
 
 interface DockTabButtonProps extends TabTriggerSlotProps {
@@ -28,6 +29,7 @@ function DockTabButton({
   ref,
   ...slotProps
 }: DockTabButtonProps) {
+  const theme = useAppTheme();
   const focused = Boolean(isFocused);
 
   const handlePress = (event: GestureResponderEvent) => {
@@ -37,6 +39,11 @@ function DockTabButton({
     onPress?.(event);
   };
 
+  const buttonStyle = focused
+    ? [styles.activePill, { backgroundColor: theme.colors.accent }]
+    : [styles.inactiveCircle, { backgroundColor: theme.colors.cardCream }];
+  const iconColor = focused ? theme.colors.inkOnAccent : theme.colors.inkPrimary;
+
   return (
     <Pressable
       accessibilityRole="tab"
@@ -44,12 +51,12 @@ function DockTabButton({
       accessibilityState={{ selected: focused }}
       onPress={handlePress}
       ref={ref}
-      style={focused ? styles.activePill : styles.inactiveCircle}
+      style={buttonStyle}
       {...slotProps}
     >
-      <Icon color={themeTokens.colors.inkPrimary} size={20} strokeWidth={2} />
+      <Icon color={iconColor} size={20} strokeWidth={2} />
       {focused ? (
-        <Text numberOfLines={1} style={styles.activeLabel}>
+        <Text numberOfLines={1} style={[styles.activeLabel, { color: theme.colors.inkOnAccent }]}>
           {label}
         </Text>
       ) : null}
@@ -58,12 +65,23 @@ function DockTabButton({
 }
 
 export function FloatingTabBar() {
+  const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, 12) + 8;
 
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottomOffset }]}>
-      <View accessibilityRole="tablist" style={styles.dock}>
+      <View
+        accessibilityRole="tablist"
+        style={[
+          styles.dock,
+          {
+            backgroundColor: theme.colors.canvasDeep,
+            borderColor: theme.colors.borderOnDark,
+            borderWidth: theme.isDark ? 1 : 0,
+          },
+        ]}
+      >
         {DOCK_TABS.map((tab) => (
           <TabTrigger asChild key={tab.name} name={tab.name}>
             <DockTabButton Icon={tab.Icon} label={tab.label} />
@@ -85,7 +103,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: themeTokens.colors.canvasDeep,
     borderRadius: themeTokens.radius.pill,
     height: 64,
     paddingHorizontal: 8,
@@ -102,7 +119,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    backgroundColor: themeTokens.colors.accentOrange,
     borderRadius: themeTokens.radius.pill,
     height: 48,
     paddingHorizontal: 16,
@@ -112,12 +128,10 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: themeTokens.radius.pill,
-    backgroundColor: themeTokens.colors.cardCream,
     alignItems: 'center',
     justifyContent: 'center',
   },
   activeLabel: {
-    color: themeTokens.colors.inkPrimary,
     fontSize: 13,
     fontWeight: '700',
   },

@@ -1,3 +1,18 @@
+import { ReorderableTaskList } from '@/components/tasks/ReorderableTaskList';
+import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
+import { TaskCard } from '@/components/tasks/TaskCard';
+import { ScreenBackground } from '@/components/ui/ScreenBackground';
+import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
+import type { TaskRecord } from '@/db/types';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
+import { useTaskViews } from '@/hooks/use-tasks';
+import { taskRepo } from '@/repositories';
+import { type TaskFilterScope, useUiStore } from '@/stores/ui-store';
+import { themeTokens } from '@/theme/tokens';
+import { splitPinnedTasks } from '@/utils/task-sections';
 import { FlashList } from '@shopify/flash-list';
 import { format } from 'date-fns';
 import { router, useFocusEffect } from 'expo-router';
@@ -9,8 +24,9 @@ import {
   Inbox,
   Pin,
   Plus,
+  Search,
 } from 'lucide-react-native';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -20,20 +36,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ReorderableTaskList } from '@/components/tasks/ReorderableTaskList';
-import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
-import { TaskCard } from '@/components/tasks/TaskCard';
-import { ScreenBackground } from '@/components/ui/ScreenBackground';
-import { SurfaceCard } from '@/components/ui/SurfaceCard';
-import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
-import type { TaskRecord } from '@/db/types';
-import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
-import { useStatusBarStyle } from '@/hooks/use-status-bar';
-import { useTaskViews } from '@/hooks/use-tasks';
-import { taskRepo } from '@/repositories';
-import { type TaskFilterScope, useUiStore } from '@/stores/ui-store';
-import { themeTokens } from '@/theme/tokens';
-import { splitPinnedTasks } from '@/utils/task-sections';
 
 function getTimeGreeting(date: Date): string {
   const hour = date.getHours();
@@ -49,7 +51,8 @@ const SCOPES: { key: TaskFilterScope; label: string }[] = [
 ];
 
 export default function TodayScreen() {
-  useStatusBarStyle('dark');
+  const theme = useAppTheme();
+  useStatusBarStyle(theme.statusBarPrimary);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [reorderMode, setReorderMode] = useState(false);
@@ -121,8 +124,10 @@ export default function TodayScreen() {
     <View style={styles.headerBlock}>
       <View style={styles.topGreetingRow}>
         <View style={styles.greetingCol}>
-          <Text style={styles.greeting}>{getTimeGreeting(nowDate)}</Text>
-          <Text style={styles.dateSubtitle}>
+          <Text style={[styles.greeting, { color: theme.colors.inkPrimary }]}>
+            {getTimeGreeting(nowDate)}
+          </Text>
+          <Text style={[styles.dateSubtitle, { color: theme.colors.inkSecondary }]}>
             {format(nowDate, 'EEEE, dd MMMM yyyy')}
           </Text>
         </View>
@@ -132,19 +137,54 @@ export default function TodayScreen() {
             accessibilityLabel={effectiveReorderMode ? 'Finish reordering' : 'Reorder today tasks'}
             activeOpacity={0.82}
             onPress={() => setReorderMode((prev) => !prev)}
-            style={[styles.reorderBtn, effectiveReorderMode && styles.reorderBtnActive]}
+            style={[
+              styles.reorderBtn,
+              {
+                backgroundColor: effectiveReorderMode
+                  ? theme.colors.accent
+                  : theme.colors.sandPill,
+              },
+            ]}
           >
             {effectiveReorderMode ? (
-              <Check color={themeTokens.colors.inkPrimary} size={15} strokeWidth={2.5} />
+              <Check color={theme.colors.inkOnAccent} size={15} strokeWidth={2.5} />
             ) : (
-              <ArrowUpDown color={themeTokens.colors.inkPrimary} size={15} strokeWidth={2} />
+              <ArrowUpDown color={theme.colors.inkPrimary} size={15} strokeWidth={2} />
             )}
-            <Text style={styles.reorderBtnText}>
+            <Text
+              style={[
+                styles.reorderBtnText,
+                {
+                  color: effectiveReorderMode
+                    ? theme.colors.inkOnAccent
+                    : theme.colors.inkPrimary,
+                },
+              ]}
+            >
               {effectiveReorderMode ? 'Done' : 'Order'}
             </Text>
           </TouchableOpacity>
         ) : null}
       </View>
+
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Search tasks, tags, and smart lists"
+        activeOpacity={0.85}
+        onPress={() => router.push('/search')}
+        style={[
+          styles.searchPill,
+          {
+            backgroundColor: theme.colors.cardCream,
+            borderColor: theme.colors.borderWarm,
+          },
+        ]}
+      >
+        <Search color={theme.colors.inkSecondary} size={18} strokeWidth={2} />
+        <Text style={[styles.searchPillText, { color: theme.colors.inkSecondary }]}>
+          Search tasks, tags & smart lists...
+        </Text>
+      </TouchableOpacity>
 
       <View style={styles.statsRow}>
         <SurfaceCard style={styles.statCard} tone="mint">
@@ -193,9 +233,25 @@ export default function TodayScreen() {
                 setReorderMode(false);
                 setActiveScope(scope.key);
               }}
-              style={[styles.scopePill, active && styles.scopePillActive]}
+              style={[
+                styles.scopePill,
+                {
+                  backgroundColor: active
+                    ? theme.colors.accent
+                    : theme.colors.sandPill,
+                },
+              ]}
             >
-              <Text style={styles.scopeText}>
+              <Text
+                style={[
+                  styles.scopeText,
+                  {
+                    color: active
+                      ? theme.colors.inkOnAccent
+                      : theme.colors.inkPrimary,
+                  },
+                ]}
+              >
                 {scope.label} ({badgeCount})
               </Text>
             </Pressable>
@@ -259,10 +315,10 @@ export default function TodayScreen() {
             accessibilityLabel="Add your first task"
             activeOpacity={0.85}
             onPress={() => router.push('/task/new')}
-            style={styles.emptyCta}
+            style={[styles.emptyCta, { backgroundColor: theme.colors.accent }]}
           >
-            <Plus color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2.4} />
-            <Text style={styles.emptyCtaText}>Add Task</Text>
+            <Plus color={theme.colors.inkOnAccent} size={18} strokeWidth={2.4} />
+            <Text style={[styles.emptyCtaText, { color: theme.colors.inkOnAccent }]}>Add Task</Text>
           </TouchableOpacity>
         ) : null}
       </SurfaceCard>
@@ -305,9 +361,9 @@ export default function TodayScreen() {
           accessibilityLabel="Create new task"
           activeOpacity={0.85}
           onPress={() => router.push('/task/new')}
-          style={[styles.fab, { bottom: fabBottom }]}
+          style={[styles.fab, { bottom: fabBottom, backgroundColor: theme.colors.accent }]}
         >
-          <Plus color={themeTokens.colors.inkPrimary} size={26} strokeWidth={2.5} />
+          <Plus color={theme.colors.inkOnAccent} size={26} strokeWidth={2.5} />
         </TouchableOpacity>
 
         <TaskActionSheet
@@ -346,6 +402,20 @@ const styles = StyleSheet.create({
   },
   greetingCol: {
     flex: 1,
+  },
+  searchPill: {
+    minHeight: 48,
+    borderRadius: themeTokens.radius.pill,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    marginVertical: 4,
+  },
+  searchPillText: {
+    fontSize: 14,
+    fontWeight: '500',
   },
   greeting: {
     fontFamily: themeTokens.fonts.display,

@@ -4,12 +4,14 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useAppTheme } from '@/hooks/use-app-theme';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useWorkspaceSummary } from '@/hooks/use-tasks';
 import { themeTokens } from '@/theme/tokens';
 
 export default function HabitsScreen() {
-  useStatusBarStyle('light');
+  const theme = useAppTheme();
+  useStatusBarStyle(theme.statusBarSecondary);
   const { habitCount } = useWorkspaceSummary();
 
   return (
@@ -20,18 +22,20 @@ export default function HabitsScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View>
-            <Text style={styles.title}>Habits</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: theme.colors.inkOnDark }]}>Habits</Text>
+            <Text style={[styles.subtitle, { color: theme.colors.inkOnDarkMuted }]}>
               {habitCount} active routines tracked
             </Text>
           </View>
 
           <SurfaceCard style={styles.card} tone="cream">
-            <View style={styles.iconCircle}>
-              <Flame color={themeTokens.colors.inkPrimary} size={22} strokeWidth={2} />
+            <View style={[styles.iconCircle, { backgroundColor: theme.colors.accent }]}>
+              <Flame color={theme.colors.inkOnAccent} size={22} strokeWidth={2} />
             </View>
-            <Text style={styles.cardTitle}>No habits configured yet</Text>
-            <Text style={styles.cardSubtitle}>
+            <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+              No habits configured yet
+            </Text>
+            <Text style={[styles.cardSubtitle, { color: theme.colors.inkSecondary }]}>
               Daily check-ins, streak counters, freeze days, and SVG heatmaps arrive in Phase 4a.
             </Text>
           </SurfaceCard>
@@ -53,14 +57,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: themeTokens.fonts.display,
-    color: themeTokens.colors.inkOnDark,
     fontSize: 30,
     fontWeight: '700',
     letterSpacing: -0.5,
   },
   subtitle: {
     marginTop: 4,
-    color: themeTokens.colors.inkOnDarkMuted,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -73,19 +75,16 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: themeTokens.colors.accentOrange,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardTitle: {
     marginTop: 6,
     fontFamily: themeTokens.fonts.display,
-    color: themeTokens.colors.inkPrimary,
     fontSize: 18,
     fontWeight: '700',
   },
   cardSubtitle: {
-    color: themeTokens.colors.inkSecondary,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,

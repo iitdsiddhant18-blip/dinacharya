@@ -1,6 +1,7 @@
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { themeTokens } from '@/theme/tokens';
 import React from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
-import { themeTokens } from '@/theme/tokens';
 
 export type SurfaceCardTone = 'cream' | 'mint' | 'olive' | 'taupe' | 'deep';
 
@@ -9,22 +10,23 @@ interface SurfaceCardProps extends ViewProps {
   tone?: SurfaceCardTone;
 }
 
-const TONE_STYLES = StyleSheet.create({
-  cream: { backgroundColor: themeTokens.colors.cardCream },
-  mint: { backgroundColor: themeTokens.colors.cardMint },
-  olive: { backgroundColor: themeTokens.colors.cardOlive },
-  taupe: { backgroundColor: themeTokens.colors.cardTaupe },
-  deep: { backgroundColor: themeTokens.colors.cardDeep },
-});
-
 export function SurfaceCard({
   children,
   tone = 'cream',
   style,
   ...rest
 }: SurfaceCardProps) {
+  const theme = useAppTheme();
+  const toneColorMap: Record<SurfaceCardTone, string> = {
+    cream: theme.colors.cardCream,
+    mint: theme.colors.cardMint,
+    olive: theme.colors.cardOlive,
+    taupe: theme.colors.cardTaupe,
+    deep: theme.colors.cardDeep,
+  };
+
   return (
-    <View style={[styles.base, TONE_STYLES[tone], style]} {...rest}>
+    <View style={[styles.base, { backgroundColor: toneColorMap[tone] }, style]} {...rest}>
       {children}
     </View>
   );

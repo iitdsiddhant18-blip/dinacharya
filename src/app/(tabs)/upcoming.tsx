@@ -1,6 +1,20 @@
+import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
+import { TaskCard } from '@/components/tasks/TaskCard';
+import { ScreenBackground } from '@/components/ui/ScreenBackground';
+import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
+import type { TaskRecord } from '@/db/types';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
+import { useStatusBarStyle } from '@/hooks/use-status-bar';
+import { useTaskViews } from '@/hooks/use-tasks';
+import { taskRepo } from '@/repositories';
+import { type UpcomingWindowDays, useUiStore } from '@/stores/ui-store';
+import { themeTokens } from '@/theme/tokens';
+import { groupUpcomingTasks } from '@/utils/task-grouping';
 import { router, useFocusEffect } from 'expo-router';
 import { CalendarRange, Plus } from 'lucide-react-native';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   SectionList,
@@ -10,24 +24,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TaskActionSheet } from '@/components/tasks/TaskActionSheet';
-import { TaskCard } from '@/components/tasks/TaskCard';
-import { ScreenBackground } from '@/components/ui/ScreenBackground';
-import { SurfaceCard } from '@/components/ui/SurfaceCard';
-import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
-import type { TaskRecord } from '@/db/types';
-import { useProjects, useTaskBadgesMap } from '@/hooks/use-organization';
-import { useStatusBarStyle } from '@/hooks/use-status-bar';
-import { useTaskViews } from '@/hooks/use-tasks';
-import { taskRepo } from '@/repositories';
-import { type UpcomingWindowDays, useUiStore } from '@/stores/ui-store';
-import { themeTokens } from '@/theme/tokens';
-import { groupUpcomingTasks } from '@/utils/task-grouping';
 
 const WINDOWS: UpcomingWindowDays[] = [7, 30];
 
 export default function UpcomingScreen() {
-  useStatusBarStyle('dark');
+  const theme = useAppTheme();
+  useStatusBarStyle(theme.statusBarPrimary);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [actionTask, setActionTask] = useState<TaskRecord | null>(null);
@@ -90,8 +92,8 @@ export default function UpcomingScreen() {
           ListHeaderComponent={
             <View style={styles.headerBlock}>
               <View>
-                <Text style={styles.title}>Upcoming</Text>
-                <Text style={styles.subtitle}>
+                <Text style={[styles.title, { color: theme.colors.inkPrimary }]}>Upcoming</Text>
+                <Text style={[styles.subtitle, { color: theme.colors.inkSecondary }]}>
                   {upcoming.length} scheduled in the next {upcomingDays} days
                 </Text>
               </View>
@@ -108,10 +110,25 @@ export default function UpcomingScreen() {
                       onPress={() => setUpcomingDays(days)}
                       style={[
                         styles.windowPill,
-                        active && styles.windowPillActive,
+                        {
+                          backgroundColor: active
+                            ? theme.colors.accent
+                            : theme.colors.sandPill,
+                        },
                       ]}
                     >
-                      <Text style={styles.windowText}>Next {days} days</Text>
+                      <Text
+                        style={[
+                          styles.windowText,
+                          {
+                            color: active
+                              ? theme.colors.inkOnAccent
+                              : theme.colors.inkPrimary,
+                          },
+                        ]}
+                      >
+                        Next {days} days
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -151,10 +168,12 @@ export default function UpcomingScreen() {
                 accessibilityLabel="Schedule a new task"
                 activeOpacity={0.85}
                 onPress={() => router.push('/task/new')}
-                style={styles.emptyCta}
+                style={[styles.emptyCta, { backgroundColor: theme.colors.accent }]}
               >
-                <Plus color={themeTokens.colors.inkPrimary} size={18} strokeWidth={2.4} />
-                <Text style={styles.emptyCtaText}>Schedule Task</Text>
+                <Plus color={theme.colors.inkOnAccent} size={18} strokeWidth={2.4} />
+                <Text style={[styles.emptyCtaText, { color: theme.colors.inkOnAccent }]}>
+                  Schedule Task
+                </Text>
               </TouchableOpacity>
             </SurfaceCard>
           }
@@ -167,9 +186,9 @@ export default function UpcomingScreen() {
           accessibilityLabel="Schedule new task"
           activeOpacity={0.85}
           onPress={() => router.push('/task/new')}
-          style={[styles.fab, { bottom: fabBottom }]}
+          style={[styles.fab, { bottom: fabBottom, backgroundColor: theme.colors.accent }]}
         >
-          <Plus color={themeTokens.colors.inkPrimary} size={26} strokeWidth={2.5} />
+          <Plus color={theme.colors.inkOnAccent} size={26} strokeWidth={2.5} />
         </TouchableOpacity>
 
         <TaskActionSheet
