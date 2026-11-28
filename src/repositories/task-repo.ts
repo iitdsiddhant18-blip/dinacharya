@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
-import { checklistItems, projects, tags, tasks, type TaskStatus } from '@/db/schema';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
+import { checklistItems, projects, tags, tasks, taskTags } from '@/db/schema';
+import { computeNextOccurrence, parseStoredRepeatRule } from '@/services/recurrence-service';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { DinacharyaDb, TaskRecord } from '@/db/types';
 import { generateId } from '@/utils/id';
@@ -59,6 +60,16 @@ export interface PurgeTrashResult {
   tagsPurged: number;
   checklistItemsPurged: number;
   totalPurged: number;
+}
+
+export interface CompleteTaskResult {
+  task: TaskRecord;
+  spawnedNext: TaskRecord | null;
+}
+
+export interface BulkCompleteResult {
+  completedCount: number;
+  spawnedCount: number;
 }
 
 function validateTitle(rawTitle: string): string {
@@ -148,6 +159,9 @@ export function createTaskRepo(db: DinacharyaDb) {
       const title = validateTitle(input.title);
       const priority = validatePriority(input.priority ?? 0);
       const id = input.id ?? generateId();
+      if (input.repeatRule !== undefined && input.repeatRule !== null) {
+        parseStoredRepeatRule(input.repeatRule);
+      }
 
       let resolvedProjectId = input.projectId ?? DEFAULT_INBOX_PROJECT_ID;
       const parentId = input.parentId ?? null;
@@ -204,6 +218,10 @@ export function createTaskRepo(db: DinacharyaDb) {
       const nextPriority =
         patch.priority !== undefined ? validatePriority(patch.priority) : existing.priority;
 
+      if (patch.repeatRule !== undefined && patch.repeatRule !== null) {
+        parseStoredRepeatRule(patch.repeatRule);
+      }
+
       let nextParentId = existing.parentId;
       if (patch.parentId !== undefined) {
         if (patch.parentId !== null) {
@@ -244,19 +262,139 @@ export function createTaskRepo(db: DinacharyaDb) {
       };
     },
 
+    completeTask(id: string, nowMs: number = Date.now()): CompleteTaskResult {
+      const existing = this.getById(id);
+      if (!existing) {
+        throw new Error(`Task not found: ${id}`);
+      }
+
+      if (existing.status === 'done') {
+        return { task: existing, spawnedNext: null };
+      }
+
+      let spawnedNext: TaskRecord | null = null;
+
+      db.transaction((tx) => {
+        tx.update(tasks)
+          .set({
+            status: 'done',
+            completedAt: nowMs,
+            updatedAt: nowMs,
+            syncState: 'dirty',
+          })
+          .where(eq(tasks.id, id))
+          .run();
+
+        if (existing.repeatRule) {
+          const nextDueAt = computeNextOccurrence({
+            repeatRule: existing.repeatRule,
+            dueAt: existing.dueAt,
+            completedAt: nowMs,
+            hasTime: existing.hasTime,
+            repeatEndAt: existing.repeatEndAt,
+          });
+
+          if (nextDueAt !== null) {
+            const nextId = generateId();
+            const nextRecord: TaskRecord = {
+              id: nextId,
+              title: existing.title,
+              notes: existing.notes,
+              projectId: existing.projectId,
+              dueAt: nextDueAt,
+              hasTime: existing.hasTime,
+              priority: existing.priority,
+              status: 'todo',
+              completedAt: null,
+              isPinned: existing.isPinned,
+              parentId: existing.parentId,
+              sortOrder: existing.sortOrder,
+              repeatRule: existing.repeatRule,
+              repeatEndAt: existing.repeatEndAt,
+              reminderOffsetMin: existing.reminderOffsetMin,
+              locationId: existing.locationId,
+              createdAt: nowMs,
+              updatedAt: nowMs,
+              deletedAt: null,
+              syncState: 'dirty',
+            };
+
+            tx.insert(tasks).values(nextRecord).run();
+
+            // Clone tags onto the next occurrence
+            const existingTags = tx
+              .select({ tagId: taskTags.tagId })
+              .from(taskTags)
+              .where(eq(taskTags.taskId, existing.id))
+              .all();
+
+            for (const link of existingTags) {
+              tx.insert(taskTags)
+                .values({ taskId: nextId, tagId: link.tagId })
+                .onConflictDoNothing()
+                .run();
+            }
+
+            // Clone active checklist items reset to unchecked (isDone = false)
+            const existingChecklist = tx
+              .select()
+              .from(checklistItems)
+              .where(
+                and(
+                  eq(checklistItems.taskId, existing.id),
+                  isNull(checklistItems.deletedAt)
+                )
+              )
+              .orderBy(asc(checklistItems.sortOrder), asc(checklistItems.createdAt))
+              .all();
+
+            for (const item of existingChecklist) {
+              tx.insert(checklistItems)
+                .values({
+                  id: generateId(),
+                  taskId: nextId,
+                  text: item.text,
+                  isDone: false,
+                  sortOrder: item.sortOrder,
+                  createdAt: nowMs,
+                  updatedAt: nowMs,
+                  deletedAt: null,
+                  syncState: 'dirty',
+                })
+                .run();
+            }
+
+            spawnedNext = nextRecord;
+          }
+        }
+      });
+
+      return {
+        task: {
+          ...existing,
+          status: 'done',
+          completedAt: nowMs,
+          updatedAt: nowMs,
+          syncState: 'dirty',
+        },
+        spawnedNext,
+      };
+    },
+
     toggleDone(id: string, nowMs: number = Date.now()): TaskRecord {
       const existing = this.getById(id);
       if (!existing) {
         throw new Error(`Task not found: ${id}`);
       }
 
-      const nextStatus: TaskStatus = existing.status === 'done' ? 'todo' : 'done';
-      const nextCompletedAt = nextStatus === 'done' ? nowMs : null;
+      if (existing.status === 'todo') {
+        return this.completeTask(id, nowMs).task;
+      }
 
       db.update(tasks)
         .set({
-          status: nextStatus,
-          completedAt: nextCompletedAt,
+          status: 'todo',
+          completedAt: null,
           updatedAt: nowMs,
           syncState: 'dirty',
         })
@@ -265,8 +403,8 @@ export function createTaskRepo(db: DinacharyaDb) {
 
       return {
         ...existing,
-        status: nextStatus,
-        completedAt: nextCompletedAt,
+        status: 'todo',
+        completedAt: null,
         updatedAt: nowMs,
         syncState: 'dirty',
       };
@@ -716,6 +854,237 @@ export function createTaskRepo(db: DinacharyaDb) {
         completed: completed.length,
         trash: trash.length,
       };
+    },
+
+    bulkComplete(
+      ids: readonly string[],
+      nowMs: number = Date.now()
+    ): BulkCompleteResult {
+      const uniqueIds = Array.from(new Set(ids));
+      if (uniqueIds.length === 0) {
+        return { completedCount: 0, spawnedCount: 0 };
+      }
+
+      let completedCount = 0;
+      let spawnedCount = 0;
+
+      db.transaction((tx) => {
+        const targets = tx
+          .select()
+          .from(tasks)
+          .where(
+            and(
+              inArray(tasks.id, uniqueIds),
+              isNull(tasks.deletedAt),
+              eq(tasks.status, 'todo')
+            )
+          )
+          .all();
+
+        for (const existing of targets) {
+          tx.update(tasks)
+            .set({
+              status: 'done',
+              completedAt: nowMs,
+              updatedAt: nowMs,
+              syncState: 'dirty',
+            })
+            .where(eq(tasks.id, existing.id))
+            .run();
+          completedCount++;
+
+          if (existing.repeatRule) {
+            const nextDueAt = computeNextOccurrence({
+              repeatRule: existing.repeatRule,
+              dueAt: existing.dueAt,
+              completedAt: nowMs,
+              hasTime: existing.hasTime,
+              repeatEndAt: existing.repeatEndAt,
+            });
+            if (nextDueAt !== null) {
+              const nextId = generateId();
+              tx.insert(tasks)
+                .values({
+                  id: nextId,
+                  title: existing.title,
+                  notes: existing.notes,
+                  projectId: existing.projectId,
+                  dueAt: nextDueAt,
+                  hasTime: existing.hasTime,
+                  priority: existing.priority,
+                  status: 'todo',
+                  completedAt: null,
+                  isPinned: existing.isPinned,
+                  parentId: existing.parentId,
+                  sortOrder: existing.sortOrder,
+                  repeatRule: existing.repeatRule,
+                  repeatEndAt: existing.repeatEndAt,
+                  reminderOffsetMin: existing.reminderOffsetMin,
+                  locationId: existing.locationId,
+                  createdAt: nowMs,
+                  updatedAt: nowMs,
+                  deletedAt: null,
+                  syncState: 'dirty',
+                })
+                .run();
+              spawnedCount++;
+            }
+          }
+        }
+      });
+
+      return { completedCount, spawnedCount };
+    },
+
+    bulkMoveProject(
+      ids: readonly string[],
+      projectId: string,
+      nowMs: number = Date.now()
+    ): number {
+      const project = db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+        .get();
+
+      if (!project) {
+        throw new Error(`Project not found: ${projectId}`);
+      }
+
+      const uniqueIds = Array.from(new Set(ids));
+      if (uniqueIds.length === 0) return 0;
+
+      let movedCount = 0;
+      db.transaction((tx) => {
+        const activeRows = tx
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(and(inArray(tasks.id, uniqueIds), isNull(tasks.deletedAt)))
+          .all();
+
+        if (activeRows.length === 0) return;
+
+        const activeIds = activeRows.map((r) => r.id);
+        tx.update(tasks)
+          .set({
+            projectId,
+            updatedAt: nowMs,
+            syncState: 'dirty',
+          })
+          .where(inArray(tasks.id, activeIds))
+          .run();
+        movedCount = activeIds.length;
+      });
+
+      return movedCount;
+    },
+
+    bulkSetPriority(
+      ids: readonly string[],
+      priority: number,
+      nowMs: number = Date.now()
+    ): number {
+      const validPriority = validatePriority(priority);
+      const uniqueIds = Array.from(new Set(ids));
+      if (uniqueIds.length === 0) return 0;
+
+      let updatedCount = 0;
+      db.transaction((tx) => {
+        const activeRows = tx
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(and(inArray(tasks.id, uniqueIds), isNull(tasks.deletedAt)))
+          .all();
+
+        if (activeRows.length === 0) return;
+
+        const activeIds = activeRows.map((r) => r.id);
+        tx.update(tasks)
+          .set({
+            priority: validPriority,
+            updatedAt: nowMs,
+            syncState: 'dirty',
+          })
+          .where(inArray(tasks.id, activeIds))
+          .run();
+        updatedCount = activeIds.length;
+      });
+
+      return updatedCount;
+    },
+
+    bulkAddTag(
+      ids: readonly string[],
+      tagId: string,
+      nowMs: number = Date.now()
+    ): number {
+      const tag = db
+        .select({ id: tags.id })
+        .from(tags)
+        .where(and(eq(tags.id, tagId), isNull(tags.deletedAt)))
+        .get();
+
+      if (!tag) {
+        throw new Error(`Tag not found: ${tagId}`);
+      }
+
+      const uniqueIds = Array.from(new Set(ids));
+      if (uniqueIds.length === 0) return 0;
+
+      let taggedCount = 0;
+      db.transaction((tx) => {
+        const activeRows = tx
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(and(inArray(tasks.id, uniqueIds), isNull(tasks.deletedAt)))
+          .all();
+
+        for (const row of activeRows) {
+          tx.insert(taskTags)
+            .values({ taskId: row.id, tagId })
+            .onConflictDoNothing()
+            .run();
+          tx.update(tasks)
+            .set({ updatedAt: nowMs, syncState: 'dirty' })
+            .where(eq(tasks.id, row.id))
+            .run();
+          taggedCount++;
+        }
+      });
+
+      return taggedCount;
+    },
+
+    bulkSoftDelete(
+      ids: readonly string[],
+      nowMs: number = Date.now()
+    ): number {
+      const uniqueIds = Array.from(new Set(ids));
+      if (uniqueIds.length === 0) return 0;
+
+      let deletedCount = 0;
+      db.transaction((tx) => {
+        const activeRows = tx
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(and(inArray(tasks.id, uniqueIds), isNull(tasks.deletedAt)))
+          .all();
+
+        if (activeRows.length === 0) return;
+
+        const activeIds = activeRows.map((r) => r.id);
+        tx.update(tasks)
+          .set({
+            deletedAt: nowMs,
+            updatedAt: nowMs,
+            syncState: 'dirty',
+          })
+          .where(inArray(tasks.id, activeIds))
+          .run();
+        deletedCount = activeIds.length;
+      });
+
+      return deletedCount;
     },
   };
 }

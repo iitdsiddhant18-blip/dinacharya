@@ -34,6 +34,8 @@ export type {
 } from './settings-repo';
 export type { CreateTagInput, UpdateTagInput } from './tag-repo';
 export type {
+  BulkCompleteResult,
+  CompleteTaskResult,
   CreateTaskInput,
   PurgeTrashResult,
   ReorderResult,
