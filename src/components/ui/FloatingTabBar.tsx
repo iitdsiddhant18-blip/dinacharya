@@ -1,93 +1,74 @@
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import * as Haptics from 'expo-haptics';
-import {
-  CalendarDays,
-  CalendarRange,
-  CheckCircle2,
-  Flame,
-  LayoutGrid,
-} from 'lucide-react-native';
+import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
+import type { LucideIcon } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DOCK_TABS } from '@/components/ui/tab-config';
 import { themeTokens } from '@/theme/tokens';
 
-const TAB_CONFIG: Record<
-  string,
-  {
-    label: string;
-    Icon: typeof CheckCircle2;
-  }
-> = {
-  today: { label: 'Today', Icon: CheckCircle2 },
-  upcoming: { label: 'Plan', Icon: CalendarRange },
-  calendar: { label: 'Calendar', Icon: CalendarDays },
-  habits: { label: 'Habits', Icon: Flame },
-  more: { label: 'More', Icon: LayoutGrid },
-};
+interface DockTabButtonProps extends TabTriggerSlotProps {
+  label: string;
+  Icon: LucideIcon;
+  ref?: React.Ref<any>;
+}
 
-export function FloatingTabBar({
-  state,
-  descriptors,
-  navigation,
-}: BottomTabBarProps) {
+function DockTabButton({
+  label,
+  Icon,
+  isFocused,
+  onPress,
+  style: _ignoredStyle,
+  ref,
+  ...slotProps
+}: DockTabButtonProps) {
+  const focused = Boolean(isFocused);
+
+  const handlePress = (event: GestureResponderEvent) => {
+    if (!focused) {
+      Haptics.selectionAsync().catch(() => {});
+    }
+    onPress?.(event);
+  };
+
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={`${label} tab`}
+      accessibilityState={{ selected: focused }}
+      onPress={handlePress}
+      ref={ref}
+      style={focused ? styles.activePill : styles.inactiveCircle}
+      {...slotProps}
+    >
+      <Icon color={themeTokens.colors.inkPrimary} size={20} strokeWidth={2} />
+      {focused ? (
+        <Text numberOfLines={1} style={styles.activeLabel}>
+          {label}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+export function FloatingTabBar() {
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, 12) + 8;
 
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottomOffset }]}>
       <View accessibilityRole="tablist" style={styles.dock}>
-        {state.routes.map((route, index) => {
-          const isFocused = state.index === index;
-          const config = TAB_CONFIG[route.name] ?? {
-            label: descriptors[route.key]?.options.title ?? route.name,
-            Icon: CheckCircle2,
-          };
-          const IconComponent = config.Icon;
-
-          const handlePress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              Haptics.selectionAsync().catch(() => {});
-              navigation.navigate(route.name);
-            }
-          };
-
-          const handleLongPress = () => {
-            navigation.emit({
-              type: 'tabLongPress',
-              target: route.key,
-            });
-          };
-
-          return (
-            <TouchableOpacity
-              key={route.key}
-              accessibilityRole="tab"
-              accessibilityLabel={`${config.label} tab`}
-              accessibilityState={{ selected: isFocused }}
-              activeOpacity={0.82}
-              onPress={handlePress}
-              onLongPress={handleLongPress}
-              style={isFocused ? styles.activePill : styles.inactiveCircle}
-            >
-              <IconComponent
-                color={themeTokens.colors.inkPrimary}
-                size={20}
-                strokeWidth={2}
-              />
-              {isFocused ? (
-                <Text numberOfLines={1} style={styles.activeLabel}>
-                  {config.label}
-                </Text>
-              ) : null}
-            </TouchableOpacity>
-          );
-        })}
+        {DOCK_TABS.map((tab) => (
+          <TabTrigger asChild key={tab.name} name={tab.name}>
+            <DockTabButton Icon={tab.Icon} label={tab.label} />
+          </TabTrigger>
+        ))}
       </View>
     </View>
   );

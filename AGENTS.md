@@ -20,3 +20,5 @@ Read `DINACHARYA_PROJECT_PLAN.md` and `DESIGN_SYSTEM.md` in the repository root 
    Execute only the active sub-phase prompt. Do not modify files outside the prompt's explicit file list, and never report completion while any verification check or test fails.
 7. **Secrets & signing hygiene:**
    Never commit `.env*`, `*.keystore`, `*.jks`, or hardcoded API keys.
+8. **Expo Router SDK 58 navigation boundary:**
+   Use `expo-router` and `expo-router/ui` (`Tabs`, `TabSlot`, `TabList`, `TabTrigger`) exclusively for routing, focus hooks (`useFocusEffect`), and custom tab bars. NEVER install or import `@react-navigation/*` packages directly.

@@ -1,20 +1,25 @@
-import { Tabs } from 'expo-router';
+import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { FloatingTabBar } from '@/components/ui/FloatingTabBar';
+import { DOCK_TABS } from '@/components/ui/tab-config';
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      tabBar={(props) => <FloatingTabBar {...(props as any)} />}
-      screenOptions={{
-        headerShown: false,
-      }}
-    >
-      <Tabs.Screen name="today" options={{ title: 'Today' }} />
-      <Tabs.Screen name="upcoming" options={{ title: 'Plan' }} />
-      <Tabs.Screen name="calendar" options={{ title: 'Calendar' }} />
-      <Tabs.Screen name="habits" options={{ title: 'Habits' }} />
-      <Tabs.Screen name="more" options={{ title: 'More' }} />
+    <Tabs>
+      <TabSlot/>
+      <TabList style={styles.hiddenTabList}>
+        {DOCK_TABS.map((tab) => (
+          <TabTrigger href={tab.href} key={tab.name} name={tab.name} />
+        ))}
+      </TabList>
+      <FloatingTabBar />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  hiddenTabList: {
+    display: 'none',
+  },
+});
