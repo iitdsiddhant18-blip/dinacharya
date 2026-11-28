@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
-import { tasks, type TaskStatus } from '@/db/schema';
+import { checklistItems, projects, tags, tasks, type TaskStatus } from '@/db/schema';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { DinacharyaDb, TaskRecord } from '@/db/types';
 import { generateId } from '@/utils/id';
@@ -49,6 +49,16 @@ export interface SubtaskProgress {
   done: number;
   total: number;
   allDone: boolean;
+}
+
+export const DEFAULT_TRASH_RETENTION_DAYS = 30;
+
+export interface PurgeTrashResult {
+  tasksPurged: number;
+  projectsPurged: number;
+  tagsPurged: number;
+  checklistItemsPurged: number;
+  totalPurged: number;
 }
 
 function validateTitle(rawTitle: string): string {
@@ -406,6 +416,114 @@ export function createTaskRepo(db: DinacharyaDb) {
         deletedAt: null,
         updatedAt: nowMs,
         syncState: 'dirty',
+      };
+    },
+
+    hardDelete(id: string): void {
+      const trashed = db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(and(eq(tasks.id, id), isNotNull(tasks.deletedAt)))
+        .get();
+
+      if (!trashed) {
+        throw new Error('Only soft-deleted tasks in Trash can be permanently deleted');
+      }
+
+      db.delete(tasks).where(eq(tasks.id, id)).run();
+    },
+
+    emptyTrash(): number {
+      const trashed = db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(isNotNull(tasks.deletedAt))
+        .all();
+
+      if (trashed.length === 0) {
+        return 0;
+      }
+
+      db.transaction((tx) => {
+        tx.delete(tasks).where(isNotNull(tasks.deletedAt)).run();
+      });
+
+      return trashed.length;
+    },
+
+    purgeExpiredTrash(
+      nowMs: number = Date.now(),
+      retentionDays: number = DEFAULT_TRASH_RETENTION_DAYS
+    ): PurgeTrashResult {
+      if (!Number.isInteger(retentionDays) || retentionDays < 1) {
+        throw new Error('Retention days must be a positive integer');
+      }
+
+      const cutoffMs = nowMs - retentionDays * 24 * 60 * 60 * 1000;
+
+      const expiredChecklist = db
+        .select({ id: checklistItems.id })
+        .from(checklistItems)
+        .where(and(isNotNull(checklistItems.deletedAt), lte(checklistItems.deletedAt, cutoffMs)))
+        .all();
+
+      const expiredTasks = db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(and(isNotNull(tasks.deletedAt), lte(tasks.deletedAt, cutoffMs)))
+        .all();
+
+      const expiredTags = db
+        .select({ id: tags.id })
+        .from(tags)
+        .where(and(isNotNull(tags.deletedAt), lte(tags.deletedAt, cutoffMs)))
+        .all();
+
+      const expiredProjects = db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(isNotNull(projects.deletedAt), lte(projects.deletedAt, cutoffMs)))
+        .all();
+
+      const totalPurged =
+        expiredChecklist.length +
+        expiredTasks.length +
+        expiredTags.length +
+        expiredProjects.length;
+
+      if (totalPurged > 0) {
+        db.transaction((tx) => {
+          if (expiredChecklist.length > 0) {
+            tx.delete(checklistItems)
+              .where(
+                and(isNotNull(checklistItems.deletedAt), lte(checklistItems.deletedAt, cutoffMs))
+              )
+              .run();
+          }
+          if (expiredTasks.length > 0) {
+            tx.delete(tasks)
+              .where(and(isNotNull(tasks.deletedAt), lte(tasks.deletedAt, cutoffMs)))
+              .run();
+          }
+          if (expiredTags.length > 0) {
+            tx.delete(tags)
+              .where(and(isNotNull(tags.deletedAt), lte(tags.deletedAt, cutoffMs)))
+              .run();
+          }
+          if (expiredProjects.length > 0) {
+            tx.delete(projects)
+              .where(and(isNotNull(projects.deletedAt), lte(projects.deletedAt, cutoffMs)))
+              .run();
+          }
+        });
+      }
+
+      return {
+        tasksPurged: expiredTasks.length,
+        projectsPurged: expiredProjects.length,
+        tagsPurged: expiredTags.length,
+        checklistItemsPurged: expiredChecklist.length,
+        totalPurged,
       };
     },
 

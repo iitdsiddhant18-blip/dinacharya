@@ -93,4 +93,12 @@ export const taskQueries = {
       .from(tasks)
       .where(isNotNull(tasks.deletedAt));
   },
+
+  trashedTaskRecords() {
+    return db
+      .select()
+      .from(tasks)
+      .where(isNotNull(tasks.deletedAt))
+      .orderBy(desc(tasks.deletedAt));
+  },
 };

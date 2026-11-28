@@ -4,8 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import migrations from '../../drizzle/migrations';
 import { db } from './client';
+import { ensureTasksFts } from './fts';
 import type * as schema from './schema';
 import { seedDefaults } from './seed';
+import { createSettingsRepo } from '@/repositories/settings-repo';
+import { createTaskRepo } from '@/repositories/task-repo';
+import { useThemeStore } from '@/stores/theme-store';
 import { themeTokens } from '@/theme/tokens';
 
 interface DatabaseProviderProps {
@@ -17,20 +21,30 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
     db as ExpoSQLiteDatabase<typeof schema>,
     migrations
   );
-  const [seeded, setSeeded] = useState(false);
-  const [seedError, setSeedError] = useState<Error | null>(null);
+  const [ready, setReady] = useState(false);
+  const [initError, setInitError] = useState<Error | null>(null);
 
   useEffect(() => {
     if (!success) return;
     try {
       seedDefaults(db);
-      setSeeded(true);
+      ensureTasksFts(db);
+
+      const bootTaskRepo = createTaskRepo(db);
+      bootTaskRepo.purgeExpiredTrash();
+
+      const bootSettingsRepo = createSettingsRepo(db);
+      const preferences = bootSettingsRepo.getPreferences();
+      const smartLists = bootSettingsRepo.listSmartLists();
+      useThemeStore.getState().hydrate(preferences, smartLists);
+
+      setReady(true);
     } catch (err) {
-      setSeedError(err instanceof Error ? err : new Error(String(err)));
+      setInitError(err instanceof Error ? err : new Error(String(err)));
     }
   }, [success]);
 
-  const activeError = error ?? seedError;
+  const activeError = error ?? initError;
 
   if (activeError) {
     return (
@@ -43,7 +57,7 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
     );
   }
 
-  if (!success || !seeded) {
+  if (!success || !ready) {
     return (
       <View style={styles.loadingScreen}>
         <ActivityIndicator color={themeTokens.colors.accentOrange} size="large" />
