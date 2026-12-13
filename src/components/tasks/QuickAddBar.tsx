@@ -3,6 +3,7 @@ import {
   Calendar,
   Flag,
   Folder,
+  Mic,
   Plus,
   Repeat,
   Tag,
@@ -16,6 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { VoiceInputModal } from '@/components/tasks/VoiceInputModal';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { ProjectRecord, TagRecord } from '@/db/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -61,6 +63,7 @@ export function QuickAddBar({
   const theme = useAppTheme();
   const [text, setText] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [voiceModalVisible, setVoiceModalVisible] = useState(false);
 
   const parsed = useMemo(() => {
     if (!text.trim()) return null;
@@ -126,6 +129,22 @@ export function QuickAddBar({
           style={[styles.input, { color: theme.colors.inkPrimary }]}
           value={text}
         />
+        <TouchableOpacity
+          accessibilityLabel="Voice task dictation"
+          accessibilityRole="button"
+          activeOpacity={0.85}
+          onPress={() => setVoiceModalVisible(true)}
+          style={[
+            styles.micBtn,
+            { backgroundColor: theme.colors.sandPill },
+          ]}
+        >
+          <Mic
+            color={theme.colors.inkPrimary}
+            size={18}
+            strokeWidth={2.2}
+          />
+        </TouchableOpacity>
         <TouchableOpacity
           accessibilityLabel="Add quick task"
           accessibilityRole="button"
@@ -204,6 +223,15 @@ export function QuickAddBar({
           {errorMsg}
         </Text>
       ) : null}
+
+      <VoiceInputModal
+        fallbackProjectId={fallbackProjectId}
+        onClose={() => setVoiceModalVisible(false)}
+        onTaskCreated={onTaskCreated}
+        projects={projects}
+        tags={tags}
+        visible={voiceModalVisible}
+      />
     </View>
   );
 }
@@ -233,6 +261,13 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

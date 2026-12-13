@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   FolderKanban,
+  MapPin,
   Search,
   Settings,
   Timer,
@@ -17,6 +18,7 @@ import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useFocusHistory } from '@/hooks/use-focus-history';
+import { useLocations } from '@/hooks/use-locations';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useWorkspaceSummary } from '@/hooks/use-tasks';
 import { toLocalDateKey } from '@/services/habit-service';
@@ -36,6 +38,7 @@ export default function MoreScreen() {
 
   const { projectCount, completedCount, trashCount } = useWorkspaceSummary();
   const { todayMinutes } = useFocusHistory(todayKey);
+  const savedLocations = useLocations();
   const setActiveScope = useUiStore((s) => s.setActiveScope);
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
@@ -67,6 +70,28 @@ export default function MoreScreen() {
               <Search color={theme.colors.inkOnDarkMuted} size={18} strokeWidth={2} />
               <Text style={[styles.searchBarText, { color: theme.colors.inkOnDark }]}>
                 Search & Smart Lists
+              </Text>
+            </View>
+            <ChevronRight color={theme.colors.inkOnDarkMuted} size={18} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open Saved Locations and Geofences"
+            activeOpacity={0.85}
+            onPress={() => router.push('/locations')}
+            style={[
+              styles.searchBarShortcut,
+              {
+                backgroundColor: theme.colors.canvasDeep,
+                borderColor: theme.colors.borderOnDark,
+              },
+            ]}
+          >
+            <View style={styles.searchBarLeft}>
+              <MapPin color={theme.colors.accent} size={18} strokeWidth={2} />
+              <Text style={[styles.searchBarText, { color: theme.colors.inkOnDark }]}>
+                Saved Locations ({savedLocations.length})
               </Text>
             </View>
             <ChevronRight color={theme.colors.inkOnDarkMuted} size={18} />

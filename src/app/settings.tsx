@@ -12,6 +12,7 @@ import {
   Info,
   Palette,
   RotateCcw,
+  Shield,
   Upload,
 } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
@@ -37,6 +38,13 @@ import {
   exportAndShareTasksCsv,
   pickAndValidateBackupFile,
 } from '@/services/backup-file-service';
+import {
+  DEFAULT_APP_LOCK_PREFERENCES,
+  formatLockGraceLabel,
+  LOCK_TIMEOUT_SECONDS_OPTIONS,
+  type AppLockPreferences,
+} from '@/services/biometric-lock-service';
+import { biometricRuntime } from '@/services/biometric-runtime';
 import {
   notificationRuntime,
   type NotificationRuntimeStatus,
@@ -74,9 +82,14 @@ export default function SettingsScreen() {
   });
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
+  const [lockPrefs, setLockPrefs] = useState<AppLockPreferences>(
+    DEFAULT_APP_LOCK_PREFERENCES
+  );
+  const [lockBusy, setLockBusy] = useState(false);
 
   const refreshStatus = useCallback(() => {
     notificationRuntime.getStatus().then(setNotifStatus).catch(() => {});
+    biometricRuntime.getPreferences().then(setLockPrefs).catch(() => {});
   }, []);
 
   useFocusEffect(
@@ -248,6 +261,65 @@ export default function SettingsScreen() {
       );
     } finally {
       setBackupBusy(false);
+    }
+  };
+
+  const handleToggleAppLock = async () => {
+    if (lockBusy) return;
+    setLockBusy(true);
+    try {
+      if (lockPrefs.enabled) {
+        const saved = await biometricRuntime.savePreferences({
+          ...lockPrefs,
+          enabled: false,
+        });
+        setLockPrefs(saved);
+        Haptics.selectionAsync().catch(() => {});
+        return;
+      }
+
+      const capability = await biometricRuntime.checkDeviceCapability();
+      if (!capability.supported) {
+        Alert.alert(
+          'Biometric Lock Unavailable',
+          capability.reason ??
+            'Enroll a fingerprint, face unlock, or screen lock first.'
+        );
+        return;
+      }
+
+      const verified = await biometricRuntime.authenticate(
+        'Confirm your identity to enable App Lock'
+      );
+      if (!verified) {
+        return;
+      }
+
+      const saved = await biometricRuntime.savePreferences({
+        ...lockPrefs,
+        enabled: true,
+      });
+      setLockPrefs(saved);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => {}
+      );
+    } finally {
+      setLockBusy(false);
+    }
+  };
+
+  const handleSelectGraceSeconds = async (graceSeconds: number) => {
+    if (lockBusy) return;
+    setLockBusy(true);
+    try {
+      const saved = await biometricRuntime.savePreferences({
+        ...lockPrefs,
+        graceSeconds,
+      });
+      setLockPrefs(saved);
+      Haptics.selectionAsync().catch(() => {});
+    } finally {
+      setLockBusy(false);
     }
   };
 
@@ -629,6 +701,99 @@ export default function SettingsScreen() {
                   })
                 : null}
             </View>
+          </SurfaceCard>
+
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
+            <View style={styles.cardHeader}>
+              <Shield color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+                Security & App Lock
+              </Text>
+            </View>
+            <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+              Require fingerprint, face unlock, or device passcode when opening Dinacharya.
+            </Text>
+
+            <View style={styles.pillRow}>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Toggle biometric app lock"
+                accessibilityState={{ checked: lockPrefs.enabled, disabled: lockBusy }}
+                disabled={lockBusy}
+                onPress={() => {
+                  void handleToggleAppLock();
+                }}
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: lockPrefs.enabled
+                      ? theme.colors.accent
+                      : theme.colors.sandPill,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillText,
+                    {
+                      color: lockPrefs.enabled
+                        ? theme.colors.inkOnAccent
+                        : theme.colors.inkPrimary,
+                    },
+                  ]}
+                >
+                  {lockPrefs.enabled ? 'App Lock On' : 'App Lock Off'}
+                </Text>
+              </Pressable>
+            </View>
+
+            {lockPrefs.enabled ? (
+              <>
+                <Text style={[styles.label, { color: theme.colors.inkSecondary }]}>
+                  Lock timeout after leaving app
+                </Text>
+                <View style={styles.pillRow}>
+                  {LOCK_TIMEOUT_SECONDS_OPTIONS.map((sec) => {
+                    const active = lockPrefs.graceSeconds === sec;
+                    return (
+                      <Pressable
+                        key={sec}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Lock ${formatLockGraceLabel(sec)}`}
+                        accessibilityState={{ selected: active }}
+                        onPress={() => {
+                          void handleSelectGraceSeconds(sec);
+                        }}
+                        style={[
+                          styles.pill,
+                          {
+                            backgroundColor: active
+                              ? theme.colors.olivePillDark
+                              : theme.colors.sandPill,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pillText,
+                            {
+                              color: active
+                                ? theme.colors.inkOnDark
+                                : theme.colors.inkPrimary,
+                            },
+                          ]}
+                        >
+                          {formatLockGraceLabel(sec)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
           </SurfaceCard>
 
           <SurfaceCard

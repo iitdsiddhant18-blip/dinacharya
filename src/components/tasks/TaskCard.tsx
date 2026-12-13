@@ -1,6 +1,8 @@
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import type { TaskRecord } from '@/db/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { useTaskAttachments } from '@/hooks/use-attachments';
+import { useLocationById } from '@/hooks/use-locations';
 import type { TaskBadges } from '@/hooks/use-organization';
 import { formatRecurrenceSummary } from '@/services/recurrence-service';
 import { themeTokens } from '@/theme/tokens';
@@ -15,6 +17,8 @@ import {
   Clock3,
   Folder,
   GitBranch,
+  MapPin,
+  Paperclip,
   Pin,
   Repeat,
   RotateCcw,
@@ -36,6 +40,8 @@ interface TaskCardProps {
   task: TaskRecord;
   referenceMs: number;
   badges?: TaskBadges;
+  attachmentCount?: number;
+  locationName?: string | null;
   hideProjectBadge?: boolean;
   selectionMode?: boolean;
   isSelected?: boolean;
@@ -50,6 +56,8 @@ export function TaskCard({
   task,
   referenceMs,
   badges,
+  attachmentCount: propAttachmentCount,
+  locationName: propLocationName,
   hideProjectBadge = false,
   selectionMode = false,
   isSelected = false,
@@ -61,6 +69,17 @@ export function TaskCard({
 }: TaskCardProps) {
   const swipeableRef = useRef<SwipeableMethods | null>(null);
   const theme = useAppTheme();
+  const liveAttachments = useTaskAttachments(
+    propAttachmentCount === undefined ? task.id : undefined
+  );
+  const liveLocation = useLocationById(
+    propLocationName === undefined ? (task.locationId ?? undefined) : undefined
+  );
+  const resolvedAttachmentCount = propAttachmentCount ?? liveAttachments.length;
+  const resolvedLocationName =
+    propLocationName !== undefined
+      ? propLocationName
+      : (liveLocation?.name ?? (task.locationId ? 'Saved place' : null));
   const isDone = task.status === 'done';
   const cardTheme = resolveTaskCardTheme(task, referenceMs, theme.colors);
   const priorityMeta = getPriorityMeta(task.priority);
@@ -137,13 +156,17 @@ export function TaskCard({
   const hasChecklist = (badges?.checklistTotal ?? 0) > 0;
   const hasRepeat = Boolean(task.repeatRule);
   const hasReminder = !isDone && task.dueAt !== null && task.reminderOffsetMin !== null;
+  const hasLocation = Boolean(resolvedLocationName);
+  const hasAttachments = resolvedAttachmentCount > 0;
   const hasBadgesRow =
     showProject ||
     visibleTags.length > 0 ||
     hasSubtasks ||
     hasChecklist ||
     hasRepeat ||
-    hasReminder;
+    hasReminder ||
+    hasLocation ||
+    hasAttachments;
 
   const chipBg =
     !theme.isDark && (cardTheme.tone === 'cream' || cardTheme.tone === 'mint')
@@ -279,6 +302,27 @@ export function TaskCard({
                         <CheckSquare color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
                         <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
                           {badges.checklistDone}/{badges.checklistTotal}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasLocation && resolvedLocationName ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <MapPin color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {resolvedLocationName}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasAttachments ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Paperclip color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
+                          {resolvedAttachmentCount}
                         </Text>
                       </View>
                     ) : null}
@@ -448,6 +492,27 @@ export function TaskCard({
                         <CheckSquare color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
                         <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
                           {badges.checklistDone}/{badges.checklistTotal}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasLocation && resolvedLocationName ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <MapPin color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.metaChipText, { color: cardTheme.titleColor }]}
+                        >
+                          {resolvedLocationName}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {hasAttachments ? (
+                      <View style={[styles.metaChip, { backgroundColor: chipBg }]}>
+                        <Paperclip color={cardTheme.titleColor} size={10} strokeWidth={2.2} />
+                        <Text style={[styles.metaChipText, { color: cardTheme.titleColor }]}>
+                          {resolvedAttachmentCount}
                         </Text>
                       </View>
                     ) : null}

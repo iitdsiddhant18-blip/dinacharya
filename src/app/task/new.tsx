@@ -7,9 +7,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TaskForm, type TaskFormRelations } from '@/components/tasks/TaskForm';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
+import { useLocations } from '@/hooks/use-locations';
 import { useProjects, useTags } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
-import { tagRepo, taskRepo } from '@/repositories';
+import { locationRepo, tagRepo, taskRepo } from '@/repositories';
+import { geofenceRuntime } from '@/services/geofence-runtime';
 import { isValidDateKey, parseLocalDateKey } from '@/services/habit-service';
 import { notificationRuntime } from '@/services/notification-runtime';
 import { themeTokens } from '@/theme/tokens';
@@ -24,6 +26,7 @@ export default function NewTaskScreen() {
   }>();
   const { active: projects } = useProjects();
   const tags = useTags();
+  const locations = useLocations();
 
   const initialProjectId =
     typeof projectId === 'string' && projectId.length > 0
@@ -50,6 +53,10 @@ export default function NewTaskScreen() {
     });
     if (relations.tagIds.length > 0) {
       tagRepo.setTaskTags(created.id, relations.tagIds);
+    }
+    if (relations.locationId !== null) {
+      locationRepo.setTaskLocation(created.id, relations.locationId);
+      void geofenceRuntime.syncGeofences();
     }
     if (relations.reminderOffsetMin !== null && values.dueAt !== null) {
       void notificationRuntime.ensurePermissionAndSyncTask(created.id);
@@ -88,6 +95,7 @@ export default function NewTaskScreen() {
           }
           projects={projects}
           tags={tags}
+          locations={locations}
           onSubmit={handleCreate}
         />
       </SafeAreaView>

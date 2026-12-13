@@ -4,10 +4,12 @@ import { ChevronLeft } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AttachmentsSection } from '@/components/tasks/AttachmentsSection';
 import { SubtasksChecklistSection } from '@/components/tasks/SubtasksChecklistSection';
 import { TaskForm, type TaskFormRelations } from '@/components/tasks/TaskForm';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useLocations } from '@/hooks/use-locations';
 import {
   useProjects,
   useTags,
@@ -15,7 +17,8 @@ import {
 } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useTaskById } from '@/hooks/use-tasks';
-import { tagRepo, taskRepo } from '@/repositories';
+import { locationRepo, tagRepo, taskRepo } from '@/repositories';
+import { geofenceRuntime } from '@/services/geofence-runtime';
 import { notificationRuntime } from '@/services/notification-runtime';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
@@ -28,6 +31,7 @@ export default function EditTaskScreen() {
   const task = useTaskById(id);
   const { active: projects } = useProjects();
   const allTags = useTags();
+  const locations = useLocations();
   const {
     subtasks,
     checklist,
@@ -52,6 +56,11 @@ export default function EditTaskScreen() {
       reminderOffsetMin: relations.reminderOffsetMin,
     });
     tagRepo.setTaskTags(task.id, relations.tagIds);
+    const nextLocationId = task.parentId === null ? relations.locationId : null;
+    if (nextLocationId !== task.locationId) {
+      locationRepo.setTaskLocation(task.id, nextLocationId);
+      void geofenceRuntime.syncGeofences();
+    }
     if (relations.reminderOffsetMin !== null && values.dueAt !== null) {
       void notificationRuntime.ensurePermissionAndSyncTask(task.id);
     } else {
@@ -112,15 +121,17 @@ export default function EditTaskScreen() {
           </View>
         ) : (
           <TaskForm
-            key={`${task.id}:${initialTagKey}`}
+            key={`${task.id}:${initialTagKey}:${task.locationId ?? ''}`}
             mode="edit"
             initialProjectId={task.projectId}
             initialTagIds={taskTags.map((t) => t.id)}
             initialRepeatRule={task.repeatRule}
             initialRepeatEndAt={task.repeatEndAt}
             initialReminderOffsetMin={task.reminderOffsetMin}
+            initialLocationId={task.locationId}
             projects={projects}
             tags={allTags}
+            locations={locations}
             isSubtask={task.parentId !== null}
             initialValues={{
               title: task.title,
@@ -133,13 +144,16 @@ export default function EditTaskScreen() {
             onSubmit={handleUpdate}
             onDelete={handleDelete}
             footer={
-              <SubtasksChecklistSection
-                task={task}
-                subtasks={subtasks}
-                checklist={checklist}
-                subtaskProgress={subtaskProgress}
-                checklistProgress={checklistProgress}
-              />
+              <View style={styles.footerSections}>
+                <SubtasksChecklistSection
+                  task={task}
+                  subtasks={subtasks}
+                  checklist={checklist}
+                  subtaskProgress={subtaskProgress}
+                  checklistProgress={checklistProgress}
+                />
+                <AttachmentsSection taskId={task.id} />
+              </View>
             }
           />
         )}
@@ -212,5 +226,8 @@ const styles = StyleSheet.create({
     color: themeTokens.colors.inkPrimary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  footerSections: {
+    gap: 16,
   },
 });

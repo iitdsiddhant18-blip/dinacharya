@@ -3,12 +3,14 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { addDays, format } from 'date-fns';
+import { router } from 'expo-router';
 import {
   ArrowRight,
   Calendar,
   Check,
   Clock3,
   Flag,
+  MapPin,
   Pin,
   Plus,
   Tag,
@@ -32,7 +34,7 @@ import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { RecurrencePicker } from '@/components/tasks/RecurrencePicker';
 import { ReminderPicker } from '@/components/tasks/ReminderPicker';
 import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
-import type { ProjectRecord, TagRecord } from '@/db/types';
+import type { LocationRecord, ProjectRecord, TagRecord } from '@/db/types';
 import { tagRepo } from '@/repositories';
 import { MAX_TASK_TITLE_LENGTH } from '@/repositories/task-repo';
 import { themeTokens } from '@/theme/tokens';
@@ -50,6 +52,7 @@ export interface TaskFormRelations {
   repeatRule: string | null;
   repeatEndAt: number | null;
   reminderOffsetMin: number | null;
+  locationId: string | null;
 }
 
 interface TaskFormProps {
@@ -60,8 +63,10 @@ interface TaskFormProps {
   initialRepeatRule?: string | null;
   initialRepeatEndAt?: number | null;
   initialReminderOffsetMin?: number | null;
+  initialLocationId?: string | null;
   projects: ProjectRecord[];
   tags: TagRecord[];
+  locations?: readonly LocationRecord[];
   isSubtask?: boolean;
   onSubmit: (values: TaskFormValues, relations: TaskFormRelations) => void;
   onDelete?: () => void;
@@ -76,8 +81,10 @@ export function TaskForm({
   initialRepeatRule = null,
   initialRepeatEndAt = null,
   initialReminderOffsetMin = null,
+  initialLocationId = null,
   projects,
   tags,
+  locations = [],
   isSubtask = false,
   onSubmit,
   onDelete,
@@ -89,6 +96,7 @@ export function TaskForm({
   const [repeatRule, setRepeatRule] = useState<string | null>(initialRepeatRule);
   const [repeatEndAt, setRepeatEndAt] = useState<number | null>(initialRepeatEndAt);
   const [reminderOffsetMin, setReminderOffsetMin] = useState<number | null>(initialReminderOffsetMin);
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(initialLocationId);
   const [showQuickTag, setShowQuickTag] = useState(false);
   const [quickTagName, setQuickTagName] = useState('');
   const [quickTagError, setQuickTagError] = useState<string | null>(null);
@@ -195,6 +203,7 @@ export function TaskForm({
       repeatRule,
       repeatEndAt,
       reminderOffsetMin: values.dueAt !== null && values.dueAt !== undefined ? reminderOffsetMin : null,
+      locationId: isSubtask ? null : selectedLocationId,
     });
   });
 
@@ -499,6 +508,75 @@ export function TaskForm({
               setRepeatEndAt(endAt);
             }}
           />
+        ) : null}
+
+        {!isSubtask ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.fieldLabel}>Location reminder</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Manage saved locations"
+                activeOpacity={0.8}
+                onPress={() => router.push('/locations')}
+                style={styles.inlineLinkBtn}
+              >
+                <MapPin color={themeTokens.colors.inkPrimary} size={13} strokeWidth={2.2} />
+                <Text style={styles.inlineLinkText}>Manage</Text>
+              </TouchableOpacity>
+            </View>
+
+            {locations.length === 0 ? (
+              <Text style={styles.helperText}>
+                No saved places yet. Tap “Manage” to add Home, Campus, or Gym.
+              </Text>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalRow}
+              >
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityLabel="No location trigger"
+                  accessibilityState={{ selected: selectedLocationId === null }}
+                  onPress={() => setSelectedLocationId(null)}
+                  style={[styles.sandPill, selectedLocationId === null && styles.pillActiveDark]}
+                >
+                  <Text
+                    style={[
+                      styles.pillText,
+                      selectedLocationId === null && styles.pillTextOnDark,
+                    ]}
+                  >
+                    None
+                  </Text>
+                </Pressable>
+                {locations.map((loc) => {
+                  const active = selectedLocationId === loc.id;
+                  return (
+                    <Pressable
+                      key={loc.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Location ${loc.name}`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setSelectedLocationId(loc.id)}
+                      style={[styles.sandPill, active && styles.pillActiveDark]}
+                    >
+                      <MapPin
+                        size={13}
+                        strokeWidth={2.2}
+                        color={active ? themeTokens.colors.inkOnDark : themeTokens.colors.accentOrange}
+                      />
+                      <Text style={[styles.pillText, active && styles.pillTextOnDark]}>
+                        {loc.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
         ) : null}
 
         <View style={styles.section}>

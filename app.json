@@ -53,6 +53,42 @@
         {
           "color": "#FF5D22"
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Dinacharya to unlock your tasks with biometrics."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Dinacharya to trigger location reminders when you arrive or leave saved places.",
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Dinacharya to attach photos to tasks.",
+          "cameraPermission": "Allow Dinacharya to capture photos for task attachments."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Dinacharya to record voice memo attachments."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Dinacharya to capture tasks by voice.",
+          "speechRecognitionPermission": "Allow Dinacharya to convert your voice into tasks.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
       ]
     ],
     "experiments": {
