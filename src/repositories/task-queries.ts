@@ -1,10 +1,12 @@
 import { and, asc, desc, eq, isNotNull, isNull, like, ne } from 'drizzle-orm';
 import { db } from '@/db/client';
 import {
+  attachments,
   checklistItems,
   focusSessions,
   habitLogs,
   habits,
+  locations,
   projects,
   settings,
   tags,
@@ -162,6 +164,44 @@ export const taskQueries = {
 
   focusMetadata() {
     return db.select().from(settings).where(like(settings.key, 'focus.meta.%'));
+  },
+
+  activeLocations() {
+    return db
+      .select()
+      .from(locations)
+      .where(isNull(locations.deletedAt))
+      .orderBy(asc(locations.name), asc(locations.createdAt));
+  },
+
+  locationById(id: string) {
+    return db
+      .select()
+      .from(locations)
+      .where(and(eq(locations.id, id), isNull(locations.deletedAt)));
+  },
+
+  locationMetadata() {
+    return db
+      .select()
+      .from(settings)
+      .where(like(settings.key, 'location.meta.%'));
+  },
+
+  allActiveAttachments() {
+    return db
+      .select()
+      .from(attachments)
+      .where(isNull(attachments.deletedAt))
+      .orderBy(asc(attachments.createdAt), asc(attachments.name));
+  },
+
+  attachmentsByTask(taskId: string) {
+    return db
+      .select()
+      .from(attachments)
+      .where(and(eq(attachments.taskId, taskId), isNull(attachments.deletedAt)))
+      .orderBy(asc(attachments.createdAt), asc(attachments.name));
   },
 
   trashedTasks() {

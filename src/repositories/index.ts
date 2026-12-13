@@ -1,4 +1,5 @@
 import { db } from '@/db/client';
+import { createAttachmentRepo } from './attachment-repo';
 import { createChecklistRepo } from './checklist-repo';
 import {
   buildFocusMetaMap,
@@ -14,6 +15,12 @@ import {
   mapHabitLogRecord,
   parseHabitMetaValue,
 } from './habit-repo';
+import {
+  buildLocationMetaMap,
+  createLocationRepo,
+  LOCATION_META_KEY_PREFIX,
+  parseLocationMetaValue,
+} from './location-repo';
 import { createProjectRepo } from './project-repo';
 import { createReminderRepo } from './reminder-repo';
 import { createSearchRepo } from './search-repo';
@@ -31,13 +38,18 @@ export const settingsRepo = createSettingsRepo(db);
 export const searchRepo = createSearchRepo(db);
 export const habitRepo = createHabitRepo(db);
 export const focusRepo = createFocusRepo(db);
+export const locationRepo = createLocationRepo(db);
+export const attachmentRepo = createAttachmentRepo(db);
 
 export {
   buildFocusMetaMap,
   buildHabitMetaMap,
+  buildLocationMetaMap,
+  createAttachmentRepo,
   createChecklistRepo,
   createFocusRepo,
   createHabitRepo,
+  createLocationRepo,
   createProjectRepo,
   createReminderRepo,
   createSearchRepo,
@@ -46,13 +58,19 @@ export {
   createTaskRepo,
   FOCUS_META_KEY_PREFIX,
   HABIT_META_KEY_PREFIX,
+  LOCATION_META_KEY_PREFIX,
   mapFocusSessionRecord,
   mapHabitLogRecord,
   parseFocusMetaValue,
   parseHabitMetaValue,
+  parseLocationMetaValue,
   sortTodayTasks,
   taskQueries,
 };
+export type {
+  AttachmentInputType,
+  CreateAttachmentInput,
+} from './attachment-repo';
 export type { CreateChecklistItemInput, ProgressCounts } from './checklist-repo';
 export type {
   FocusSessionMeta,
@@ -65,6 +83,11 @@ export type {
   ToggleCheckInResult,
   UpdateHabitInput,
 } from './habit-repo';
+export type {
+  CreateLocationInput,
+  LocationMeta,
+  UpdateLocationInput,
+} from './location-repo';
 export type { CreateProjectInput, UpdateProjectInput } from './project-repo';
 export type { CreateReminderInput } from './reminder-repo';
 export type { SearchResult } from './search-repo';

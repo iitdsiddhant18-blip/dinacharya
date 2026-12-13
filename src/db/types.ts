@@ -13,3 +13,5 @@ export type ReminderRecord = typeof schema.reminders.$inferSelect;
 export type HabitRecord = typeof schema.habits.$inferSelect;
 export type HabitLogRecord = typeof schema.habitLogs.$inferSelect;
 export type FocusSessionRecord = typeof schema.focusSessions.$inferSelect;
+export type LocationRecord = typeof schema.locations.$inferSelect;
+export type AttachmentRecord = typeof schema.attachments.$inferSelect;
