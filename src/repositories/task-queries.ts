@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNotNull, isNull, like, ne } from 'drizzle-orm';
 import { db } from '@/db/client';
 import {
   checklistItems,
+  focusSessions,
   habitLogs,
   habits,
   projects,
@@ -139,6 +140,28 @@ export const taskQueries = {
 
   habitMetadata() {
     return db.select().from(settings).where(like(settings.key, 'habit.meta.%'));
+  },
+
+  allFocusSessions() {
+    return db
+      .select()
+      .from(focusSessions)
+      .where(isNull(focusSessions.deletedAt))
+      .orderBy(desc(focusSessions.startedAt), desc(focusSessions.createdAt));
+  },
+
+  focusSessionsByTask(taskId: string) {
+    return db
+      .select()
+      .from(focusSessions)
+      .where(
+        and(eq(focusSessions.taskId, taskId), isNull(focusSessions.deletedAt))
+      )
+      .orderBy(desc(focusSessions.startedAt), desc(focusSessions.createdAt));
+  },
+
+  focusMetadata() {
+    return db.select().from(settings).where(like(settings.key, 'focus.meta.%'));
   },
 
   trashedTasks() {

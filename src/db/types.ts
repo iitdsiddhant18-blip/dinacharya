@@ -12,3 +12,4 @@ export type ChecklistItemRecord = typeof schema.checklistItems.$inferSelect;
 export type ReminderRecord = typeof schema.reminders.$inferSelect;
 export type HabitRecord = typeof schema.habits.$inferSelect;
 export type HabitLogRecord = typeof schema.habitLogs.$inferSelect;
+export type FocusSessionRecord = typeof schema.focusSessions.$inferSelect;

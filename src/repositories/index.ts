@@ -1,6 +1,13 @@
 import { db } from '@/db/client';
 import { createChecklistRepo } from './checklist-repo';
 import {
+  buildFocusMetaMap,
+  createFocusRepo,
+  FOCUS_META_KEY_PREFIX,
+  mapFocusSessionRecord,
+  parseFocusMetaValue,
+} from './focus-repo';
+import {
   buildHabitMetaMap,
   createHabitRepo,
   HABIT_META_KEY_PREFIX,
@@ -23,10 +30,13 @@ export const reminderRepo = createReminderRepo(db);
 export const settingsRepo = createSettingsRepo(db);
 export const searchRepo = createSearchRepo(db);
 export const habitRepo = createHabitRepo(db);
+export const focusRepo = createFocusRepo(db);
 
 export {
+  buildFocusMetaMap,
   buildHabitMetaMap,
   createChecklistRepo,
+  createFocusRepo,
   createHabitRepo,
   createProjectRepo,
   createReminderRepo,
@@ -34,13 +44,21 @@ export {
   createSettingsRepo,
   createTagRepo,
   createTaskRepo,
+  FOCUS_META_KEY_PREFIX,
   HABIT_META_KEY_PREFIX,
+  mapFocusSessionRecord,
   mapHabitLogRecord,
+  parseFocusMetaValue,
   parseHabitMetaValue,
   sortTodayTasks,
   taskQueries,
 };
 export type { CreateChecklistItemInput, ProgressCounts } from './checklist-repo';
+export type {
+  FocusSessionMeta,
+  LogFocusSessionInput,
+  NormalizedFocusSession,
+} from './focus-repo';
 export type {
   CreateHabitInput,
   HabitMeta,
