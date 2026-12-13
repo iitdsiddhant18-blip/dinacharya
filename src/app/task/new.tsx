@@ -10,14 +10,18 @@ import { DEFAULT_INBOX_PROJECT_ID } from '@/db/seed';
 import { useProjects, useTags } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { tagRepo, taskRepo } from '@/repositories';
+import { isValidDateKey, parseLocalDateKey } from '@/services/habit-service';
 import { notificationRuntime } from '@/services/notification-runtime';
 import { themeTokens } from '@/theme/tokens';
-import type { TaskFormValues } from '@/utils/task-form';
+import { buildDueTimestamp, type TaskFormValues } from '@/utils/task-form';
 
 export default function NewTaskScreen() {
   useStatusBarStyle('dark');
 
-  const { projectId } = useLocalSearchParams<{ projectId?: string }>();
+  const { projectId, dueDateKey } = useLocalSearchParams<{
+    projectId?: string;
+    dueDateKey?: string;
+  }>();
   const { active: projects } = useProjects();
   const tags = useTags();
 
@@ -25,6 +29,11 @@ export default function NewTaskScreen() {
     typeof projectId === 'string' && projectId.length > 0
       ? projectId
       : DEFAULT_INBOX_PROJECT_ID;
+
+  const initialDueAt =
+    typeof dueDateKey === 'string' && isValidDateKey(dueDateKey)
+      ? buildDueTimestamp(parseLocalDateKey(dueDateKey), null, false)
+      : undefined;
 
   const handleCreate = (values: TaskFormValues, relations: TaskFormRelations) => {
     const created = taskRepo.create({
@@ -72,6 +81,11 @@ export default function NewTaskScreen() {
         <TaskForm
           mode="create"
           initialProjectId={initialProjectId}
+          initialValues={
+            initialDueAt !== undefined
+              ? { dueAt: initialDueAt, hasTime: false }
+              : undefined
+          }
           projects={projects}
           tags={tags}
           onSubmit={handleCreate}
