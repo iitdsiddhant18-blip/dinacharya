@@ -14,6 +14,7 @@ import { locationRepo, tagRepo, taskRepo } from '@/repositories';
 import { geofenceRuntime } from '@/services/geofence-runtime';
 import { isValidDateKey, parseLocalDateKey } from '@/services/habit-service';
 import { notificationRuntime } from '@/services/notification-runtime';
+import { widgetRuntime } from '@/services/widget-runtime';
 import { themeTokens } from '@/theme/tokens';
 import { buildDueTimestamp, type TaskFormValues } from '@/utils/task-form';
 
@@ -63,6 +64,7 @@ export default function NewTaskScreen() {
     } else {
       void notificationRuntime.syncSummaries();
     }
+    void widgetRuntime.refreshTodayWidget();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
   };

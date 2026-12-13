@@ -1,6 +1,7 @@
 import '../global.css';
 
-import { Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
+import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
@@ -11,16 +12,29 @@ import { AppLockGate } from '@/components/security/AppLockGate';
 import { useNotificationListeners } from '@/hooks/use-notification-listeners';
 import { geofenceRuntime, initGeofenceRuntime } from '@/services/geofence-runtime';
 import { initNotificationRuntime } from '@/services/notification-runtime';
+import { initWidgetRuntime } from '@/services/widget-runtime';
 
 void SplashScreen.preventAutoHideAsync();
 initNotificationRuntime();
 initGeofenceRuntime();
+initWidgetRuntime();
 
 function RuntimeServicesHost() {
+  const pathname = usePathname();
+  const { hasShareIntent } = useShareIntentContext();
+
   useNotificationListeners();
+
   useEffect(() => {
     void geofenceRuntime.syncGeofences();
   }, []);
+
+  useEffect(() => {
+    if (hasShareIntent && pathname !== '/share') {
+      router.push('/share');
+    }
+  }, [hasShareIntent, pathname]);
+
   return null;
 }
 
@@ -33,27 +47,30 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <DatabaseProvider>
-          <AppLockGate>
-            <RuntimeServicesHost />
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="onboarding" />
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="task/new" />
-              <Stack.Screen name="task/[id]" />
-              <Stack.Screen name="projects" />
-              <Stack.Screen name="project/[id]" />
-              <Stack.Screen name="habit/[id]" />
-              <Stack.Screen name="focus" />
-              <Stack.Screen name="analytics" />
-              <Stack.Screen name="locations" />
-              <Stack.Screen name="search" />
-              <Stack.Screen name="trash" />
-              <Stack.Screen name="settings" />
-            </Stack>
-          </AppLockGate>
-        </DatabaseProvider>
+        <ShareIntentProvider options={{ resetOnBackground: false }}>
+          <DatabaseProvider>
+            <AppLockGate>
+              <RuntimeServicesHost />
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="index" />
+                <Stack.Screen name="onboarding" />
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="task/new" />
+                <Stack.Screen name="task/[id]" />
+                <Stack.Screen name="projects" />
+                <Stack.Screen name="project/[id]" />
+                <Stack.Screen name="habit/[id]" />
+                <Stack.Screen name="focus" />
+                <Stack.Screen name="analytics" />
+                <Stack.Screen name="locations" />
+                <Stack.Screen name="share" />
+                <Stack.Screen name="search" />
+                <Stack.Screen name="trash" />
+                <Stack.Screen name="settings" />
+              </Stack>
+            </AppLockGate>
+          </DatabaseProvider>
+        </ShareIntentProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

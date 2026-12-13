@@ -20,6 +20,7 @@ import { useTaskById } from '@/hooks/use-tasks';
 import { locationRepo, tagRepo, taskRepo } from '@/repositories';
 import { geofenceRuntime } from '@/services/geofence-runtime';
 import { notificationRuntime } from '@/services/notification-runtime';
+import { widgetRuntime } from '@/services/widget-runtime';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 import type { TaskFormValues } from '@/utils/task-form';
@@ -66,6 +67,7 @@ export default function EditTaskScreen() {
     } else {
       void notificationRuntime.cancelTask(task.id);
     }
+    void widgetRuntime.refreshTodayWidget();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
   };
@@ -74,6 +76,7 @@ export default function EditTaskScreen() {
     if (!task) return;
     void notificationRuntime.cancelTask(task.id);
     taskRepo.softDelete(task.id);
+    void widgetRuntime.refreshTodayWidget();
     showUndoDelete(task.id, task.title);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     router.back();

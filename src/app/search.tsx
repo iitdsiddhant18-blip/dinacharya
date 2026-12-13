@@ -32,6 +32,7 @@ import { useProjects, useTags, useTaskBadgesMap } from '@/hooks/use-organization
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { searchRepo, settingsRepo, taskRepo } from '@/repositories';
 import { notificationRuntime } from '@/services/notification-runtime';
+import { widgetRuntime } from '@/services/widget-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
@@ -172,22 +173,26 @@ export default function SearchScreen() {
   const handleToggleDone = (task: TaskRecord) => {
     taskRepo.toggleDone(task.id);
     void notificationRuntime.syncTasksAfterBulkChange();
+    void widgetRuntime.refreshTodayWidget();
     setNowMs(Date.now());
   };
 
   const handleTogglePin = (task: TaskRecord) => {
     taskRepo.togglePin(task.id);
+    void widgetRuntime.refreshTodayWidget();
     setNowMs(Date.now());
   };
 
   const handleMoveProject = (task: TaskRecord, projectId: string) => {
     taskRepo.update(task.id, { projectId });
+    void widgetRuntime.refreshTodayWidget();
     setNowMs(Date.now());
   };
 
   const handleDelete = (task: TaskRecord) => {
     void notificationRuntime.cancelTask(task.id);
     taskRepo.softDelete(task.id);
+    void widgetRuntime.refreshTodayWidget();
     showUndoDelete(task.id, task.title);
     setNowMs(Date.now());
   };

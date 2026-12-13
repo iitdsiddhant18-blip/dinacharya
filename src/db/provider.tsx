@@ -10,6 +10,7 @@ import { seedDefaults } from './seed';
 import { createSettingsRepo } from '@/repositories/settings-repo';
 import { createTaskRepo } from '@/repositories/task-repo';
 import { notificationRuntime } from '@/services/notification-runtime';
+import { widgetRuntime } from '@/services/widget-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import { themeTokens } from '@/theme/tokens';
 
@@ -41,6 +42,7 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
 
       setReady(true);
       void notificationRuntime.reconcileOnLaunch(true);
+      void widgetRuntime.refreshTodayWidget();
     } catch (err) {
       setInitError(err instanceof Error ? err : new Error(String(err)));
     }

@@ -36,6 +36,7 @@ import {
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { taskRepo } from '@/repositories';
 import { notificationRuntime } from '@/services/notification-runtime';
+import { widgetRuntime } from '@/services/widget-runtime';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 
@@ -78,28 +79,33 @@ export default function ProjectDetailScreen() {
   const handleToggleDone = (task: TaskRecord) => {
     taskRepo.toggleDone(task.id);
     void notificationRuntime.syncTasksAfterBulkChange();
+    void widgetRuntime.refreshTodayWidget();
     setNowMs(Date.now());
   };
 
   const handleTogglePin = (task: TaskRecord) => {
     taskRepo.togglePin(task.id);
+    void widgetRuntime.refreshTodayWidget();
     setNowMs(Date.now());
   };
 
   const handleMoveProject = (task: TaskRecord, targetProjectId: string) => {
     taskRepo.update(task.id, { projectId: targetProjectId });
+    void widgetRuntime.refreshTodayWidget();
     setNowMs(Date.now());
   };
 
   const handleDelete = (task: TaskRecord) => {
     void notificationRuntime.cancelTask(task.id);
     taskRepo.softDelete(task.id);
+    void widgetRuntime.refreshTodayWidget();
     showUndoDelete(task.id, task.title);
     setNowMs(Date.now());
   };
 
   const handleReorder = (orderedIds: string[], fromIndex: number, toIndex: number) => {
     taskRepo.reorderInList(orderedIds, fromIndex, toIndex);
+    void widgetRuntime.refreshTodayWidget();
     setNowMs(Date.now());
   };
 
@@ -318,6 +324,7 @@ export default function ProjectDetailScreen() {
           bottomOffset={Math.max(insets.bottom, 16) + 8}
           onActionCompleted={() => {
             void notificationRuntime.syncTasksAfterBulkChange();
+            void widgetRuntime.refreshTodayWidget();
             setNowMs(Date.now());
           }}
         />

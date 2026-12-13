@@ -10,8 +10,11 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Info,
+  LayoutGrid,
   Palette,
+  RefreshCw,
   RotateCcw,
+  Share2,
   Shield,
   Upload,
 } from 'lucide-react-native';
@@ -31,6 +34,7 @@ import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
+import { useTaskViews } from '@/hooks/use-tasks';
 import { settingsRepo, type AppPreferences } from '@/repositories';
 import {
   executeWorkspaceRestore,
@@ -49,6 +53,8 @@ import {
   notificationRuntime,
   type NotificationRuntimeStatus,
 } from '@/services/notification-runtime';
+import { buildTodayWidgetSnapshot } from '@/services/widget-snapshot-service';
+import { widgetRuntime } from '@/services/widget-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import {
   ACCENT_PRESETS,
@@ -86,8 +92,13 @@ export default function SettingsScreen() {
     DEFAULT_APP_LOCK_PREFERENCES
   );
   const [lockBusy, setLockBusy] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [widgetFeedback, setWidgetFeedback] = useState<string | null>(null);
+  const { today, completed } = useTaskViews(nowMs);
+  const widgetSnapshot = buildTodayWidgetSnapshot([...today, ...completed], nowMs);
 
   const refreshStatus = useCallback(() => {
+    setNowMs(Date.now());
     notificationRuntime.getStatus().then(setNotifStatus).catch(() => {});
     biometricRuntime.getPreferences().then(setLockPrefs).catch(() => {});
   }, []);
@@ -233,6 +244,8 @@ export default function SettingsScreen() {
                 setBackupBusy(true);
                 try {
                   const summary = await executeWorkspaceRestore(picked.rawJson);
+                  void widgetRuntime.refreshTodayWidget();
+                  setNowMs(Date.now());
                   setBackupFeedback(
                     `Restored ${summary.counts.tasks} tasks, ${summary.counts.habits} habits & ${summary.counts.focusSessions} sessions.`
                   );
@@ -882,6 +895,101 @@ export default function SettingsScreen() {
             {backupFeedback ? (
               <Text style={[styles.backupFeedbackText, { color: theme.colors.success }]}>
                 {backupFeedback}
+              </Text>
+            ) : null}
+          </SurfaceCard>
+
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
+            <View style={styles.cardHeader}>
+              <LayoutGrid color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+                Home Widget & Share Intake
+              </Text>
+            </View>
+            <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+              Pin the Dinacharya Today widget on your Android launcher for quick task capture & completion, or share links/text from other apps directly to Dinacharya.
+            </Text>
+
+            <View
+              style={[
+                styles.notifStatusBox,
+                {
+                  borderWidth: 1,
+                  borderColor: theme.colors.borderWarm,
+                },
+              ]}
+            >
+              <Text style={[styles.notifStatusText, { color: theme.colors.inkPrimary }]}>
+                Widget Snapshot · {widgetSnapshot.dateLabel}
+              </Text>
+              <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+                {widgetSnapshot.openCount} open · {widgetSnapshot.overdueCount} overdue ·{' '}
+                {widgetSnapshot.completedTodayCount} done today
+              </Text>
+              {widgetSnapshot.topTasks.slice(0, 3).map((item) => (
+                <Text
+                  key={item.id}
+                  numberOfLines={1}
+                  style={[styles.bodyText, { color: theme.colors.inkPrimary }]}
+                >
+                  • {item.title} ({item.timeLabel})
+                </Text>
+              ))}
+              {widgetSnapshot.topTasks.length === 0 ? (
+                <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+                  All clear for today.
+                </Text>
+              ) : null}
+            </View>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Refresh Home Widget"
+              activeOpacity={0.85}
+              onPress={() => {
+                void (async () => {
+                  const freshNow = Date.now();
+                  setNowMs(freshNow);
+                  await widgetRuntime.refreshTodayWidget();
+                  setWidgetFeedback('Home-screen widget refresh requested.');
+                  Haptics.selectionAsync().catch(() => {});
+                })();
+              }}
+              style={[styles.actionBtn, { backgroundColor: theme.colors.accent }]}
+            >
+              <RefreshCw color={theme.colors.inkOnAccent} size={16} strokeWidth={2.2} />
+              <Text style={[styles.pillText, { color: theme.colors.inkOnAccent }]}>
+                Refresh Home Widget
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Test Share Intake"
+              activeOpacity={0.85}
+              onPress={() =>
+                router.push({
+                  pathname: '/share',
+                  params: {
+                    subject: 'Try Dinacharya Share Intake',
+                    text: 'Review Today priorities tomorrow at 9am https://dinacharya.app',
+                  },
+                })
+              }
+              style={[styles.actionBtn, { backgroundColor: theme.colors.sandPill }]}
+            >
+              <Share2 color={theme.colors.inkPrimary} size={16} strokeWidth={2.2} />
+              <Text style={[styles.pillText, { color: theme.colors.inkPrimary }]}>
+                Open Share Intake
+              </Text>
+            </TouchableOpacity>
+
+            {widgetFeedback ? (
+              <Text style={[styles.backupFeedbackText, { color: theme.colors.success }]}>
+                {widgetFeedback}
               </Text>
             ) : null}
           </SurfaceCard>
