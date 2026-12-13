@@ -1,6 +1,15 @@
-import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, like, ne } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { checklistItems, habits, projects, tags, tasks, taskTags } from '@/db/schema';
+import {
+  checklistItems,
+  habitLogs,
+  habits,
+  projects,
+  settings,
+  tags,
+  tasks,
+  taskTags,
+} from '@/db/schema';
 
 export const taskQueries = {
   allActiveTasks() {
@@ -85,6 +94,51 @@ export const taskQueries = {
 
   activeHabits() {
     return db.select().from(habits).where(isNull(habits.deletedAt));
+  },
+
+  archivedHabits() {
+    return db
+      .select()
+      .from(habits)
+      .where(and(isNull(habits.deletedAt), eq(habits.targetPerPeriod, 0)))
+      .orderBy(asc(habits.createdAt), asc(habits.name));
+  },
+
+  habitById(id: string) {
+    return db
+      .select()
+      .from(habits)
+      .where(and(eq(habits.id, id), isNull(habits.deletedAt)));
+  },
+
+  allHabitLogs() {
+    return db
+      .select()
+      .from(habitLogs)
+      .where(and(isNull(habitLogs.deletedAt), ne(habitLogs.count, 0)))
+      .orderBy(asc(habitLogs.date), asc(habitLogs.createdAt));
+  },
+
+  allActiveHabitLogs() {
+    return this.allHabitLogs();
+  },
+
+  habitLogsByHabit(habitId: string) {
+    return db
+      .select()
+      .from(habitLogs)
+      .where(
+        and(
+          eq(habitLogs.habitId, habitId),
+          isNull(habitLogs.deletedAt),
+          ne(habitLogs.count, 0)
+        )
+      )
+      .orderBy(asc(habitLogs.date), asc(habitLogs.createdAt));
+  },
+
+  habitMetadata() {
+    return db.select().from(settings).where(like(settings.key, 'habit.meta.%'));
   },
 
   trashedTasks() {

@@ -1,5 +1,12 @@
 import { db } from '@/db/client';
 import { createChecklistRepo } from './checklist-repo';
+import {
+  buildHabitMetaMap,
+  createHabitRepo,
+  HABIT_META_KEY_PREFIX,
+  mapHabitLogRecord,
+  parseHabitMetaValue,
+} from './habit-repo';
 import { createProjectRepo } from './project-repo';
 import { createReminderRepo } from './reminder-repo';
 import { createSearchRepo } from './search-repo';
@@ -15,19 +22,31 @@ export const checklistRepo = createChecklistRepo(db);
 export const reminderRepo = createReminderRepo(db);
 export const settingsRepo = createSettingsRepo(db);
 export const searchRepo = createSearchRepo(db);
+export const habitRepo = createHabitRepo(db);
 
 export {
+  buildHabitMetaMap,
   createChecklistRepo,
+  createHabitRepo,
   createProjectRepo,
   createReminderRepo,
   createSearchRepo,
   createSettingsRepo,
   createTagRepo,
   createTaskRepo,
+  HABIT_META_KEY_PREFIX,
+  mapHabitLogRecord,
+  parseHabitMetaValue,
   sortTodayTasks,
   taskQueries,
 };
 export type { CreateChecklistItemInput, ProgressCounts } from './checklist-repo';
+export type {
+  CreateHabitInput,
+  HabitMeta,
+  ToggleCheckInResult,
+  UpdateHabitInput,
+} from './habit-repo';
 export type { CreateProjectInput, UpdateProjectInput } from './project-repo';
 export type { CreateReminderInput } from './reminder-repo';
 export type { SearchResult } from './search-repo';
