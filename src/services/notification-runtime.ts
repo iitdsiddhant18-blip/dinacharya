@@ -206,6 +206,66 @@ export const notificationRuntime = {
     return true;
   },
 
+  async scheduleFocusCompletion(
+    targetEndMs: number,
+    phase: 'work' | 'shortBreak' | 'longBreak',
+    taskTitle?: string | null
+  ): Promise<string | null> {
+    if (Platform.OS === 'web') return null;
+    const nowMs = Date.now();
+    if (!Number.isFinite(targetEndMs) || targetEndMs <= nowMs) {
+      return null;
+    }
+
+    try {
+      const permission = await expoNotificationDriver.getPermissionStatus();
+      if (permission !== 'granted') {
+        return null;
+      }
+      await expoNotificationDriver.ensureSetup();
+
+      const title =
+        phase === 'work'
+          ? 'Focus session complete'
+          : phase === 'shortBreak'
+            ? 'Short break finished'
+            : 'Long break finished';
+      const body =
+        phase === 'work'
+          ? taskTitle
+            ? `Great work on "${taskTitle}". Time for a break!`
+            : 'Focus block finished. Take a well-earned break!'
+          : 'Break time is over. Ready for your next focus session?';
+
+      return await Notifications.scheduleNotificationAsync({
+        content: {
+          title,
+          body,
+          sound: 'default',
+          data: {
+            kind: 'focus-timer',
+            phase,
+            triggerAt: targetEndMs,
+          },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: new Date(targetEndMs),
+          ...(Platform.OS === 'android'
+            ? { channelId: NOTIFICATION_CHANNELS.focus }
+            : {}),
+        },
+      });
+    } catch {
+      return null;
+    }
+  },
+
+  async cancelFocusNotification(notificationId: string | null): Promise<void> {
+    if (Platform.OS === 'web' || !notificationId) return;
+    await expoNotificationDriver.cancel(notificationId);
+  },
+
   async handleResponse(rawResponse: unknown): Promise<ResponseHandlingOutcome> {
     const extracted = extractNotificationResponsePayload(rawResponse);
     if (!extracted) {

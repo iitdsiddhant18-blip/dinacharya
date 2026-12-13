@@ -6,10 +6,13 @@ import {
   BellRing,
   Check,
   ChevronLeft,
+  Download,
   ExternalLink,
+  FileSpreadsheet,
   Info,
   Palette,
   RotateCcw,
+  Upload,
 } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import {
@@ -28,6 +31,12 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { settingsRepo, type AppPreferences } from '@/repositories';
+import {
+  executeWorkspaceRestore,
+  exportAndShareJsonBackup,
+  exportAndShareTasksCsv,
+  pickAndValidateBackupFile,
+} from '@/services/backup-file-service';
 import {
   notificationRuntime,
   type NotificationRuntimeStatus,
@@ -63,6 +72,8 @@ export default function SettingsScreen() {
     permission: 'undetermined',
     scheduledCount: 0,
   });
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
 
   const refreshStatus = useCallback(() => {
     notificationRuntime.getStatus().then(setNotifStatus).catch(() => {});
@@ -128,6 +139,115 @@ export default function SettingsScreen() {
         'Permission Required',
         'Please enable notifications first to send a test reminder.'
       );
+    }
+  };
+
+  const handleExportJson = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setBackupFeedback(null);
+    try {
+      const result = await exportAndShareJsonBackup(appVersion);
+      setBackupFeedback(
+        result.shared
+          ? `Shared backup ${result.filename}`
+          : `Saved backup ${result.filename}`
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => {}
+      );
+    } catch (err) {
+      Alert.alert(
+        'Export failed',
+        err instanceof Error ? err.message : 'Unable to export JSON backup.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setBackupFeedback(null);
+    try {
+      const result = await exportAndShareTasksCsv();
+      setBackupFeedback(
+        result.shared
+          ? `Shared CSV ${result.filename}`
+          : `Saved CSV ${result.filename}`
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => {}
+      );
+    } catch (err) {
+      Alert.alert(
+        'CSV export failed',
+        err instanceof Error ? err.message : 'Unable to export CSV file.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleRestoreBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setBackupFeedback(null);
+    try {
+      const picked = await pickAndValidateBackupFile();
+      if (picked.canceled) {
+        return;
+      }
+      if (!picked.valid) {
+        Alert.alert(
+          'Invalid backup file',
+          picked.errors.slice(0, 5).join('\n')
+        );
+        return;
+      }
+
+      Alert.alert(
+        'Restore workspace?',
+        `This will replace your current data with "${picked.filename}":\n\n${picked.summaryText}`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Restore',
+            style: 'destructive',
+            onPress: () => {
+              void (async () => {
+                setBackupBusy(true);
+                try {
+                  const summary = await executeWorkspaceRestore(picked.rawJson);
+                  setBackupFeedback(
+                    `Restored ${summary.counts.tasks} tasks, ${summary.counts.habits} habits & ${summary.counts.focusSessions} sessions.`
+                  );
+                  Haptics.notificationAsync(
+                    Haptics.NotificationFeedbackType.Success
+                  ).catch(() => {});
+                } catch (err) {
+                  Alert.alert(
+                    'Restore failed',
+                    err instanceof Error
+                      ? err.message
+                      : 'Failed to restore backup payload.'
+                  );
+                } finally {
+                  setBackupBusy(false);
+                }
+              })();
+            },
+          },
+        ]
+      );
+    } catch (err) {
+      Alert.alert(
+        'Restore failed',
+        err instanceof Error ? err.message : 'Could not open backup file.'
+      );
+    } finally {
+      setBackupBusy(false);
     }
   };
 
@@ -515,6 +635,96 @@ export default function SettingsScreen() {
             tone="cream"
             style={[styles.card, { borderColor: theme.colors.borderWarm }]}
           >
+            <View style={styles.cardHeader}>
+              <Download color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+                Backup & Export
+              </Text>
+            </View>
+            <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+              Export your complete Dinacharya workspace as versioned JSON, share tasks as RFC 4180 CSV, or restore safely from a backup file.
+            </Text>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Export JSON Backup"
+              accessibilityState={{ disabled: backupBusy }}
+              activeOpacity={0.85}
+              disabled={backupBusy}
+              onPress={() => {
+                void handleExportJson();
+              }}
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: theme.colors.accent,
+                  opacity: backupBusy ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Download color={theme.colors.inkOnAccent} size={16} strokeWidth={2.2} />
+              <Text style={[styles.pillText, { color: theme.colors.inkOnAccent }]}>
+                Export JSON Backup
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Export Tasks CSV"
+              accessibilityState={{ disabled: backupBusy }}
+              activeOpacity={0.85}
+              disabled={backupBusy}
+              onPress={() => {
+                void handleExportCsv();
+              }}
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: theme.colors.sandPill,
+                  opacity: backupBusy ? 0.6 : 1,
+                },
+              ]}
+            >
+              <FileSpreadsheet color={theme.colors.inkPrimary} size={16} strokeWidth={2.2} />
+              <Text style={[styles.pillText, { color: theme.colors.inkPrimary }]}>
+                Export Tasks CSV
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Restore from JSON Backup"
+              accessibilityState={{ disabled: backupBusy }}
+              activeOpacity={0.85}
+              disabled={backupBusy}
+              onPress={() => {
+                void handleRestoreBackup();
+              }}
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: theme.colors.olivePillDark,
+                  opacity: backupBusy ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Upload color={theme.colors.inkOnDark} size={16} strokeWidth={2.2} />
+              <Text style={[styles.pillText, { color: theme.colors.inkOnDark }]}>
+                Restore from JSON Backup
+              </Text>
+            </TouchableOpacity>
+
+            {backupFeedback ? (
+              <Text style={[styles.backupFeedbackText, { color: theme.colors.success }]}>
+                {backupFeedback}
+              </Text>
+            ) : null}
+          </SurfaceCard>
+
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
             <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
               Android & OPPO Battery Guide
             </Text>
@@ -694,5 +904,10 @@ const styles = StyleSheet.create({
   notifActionBtnText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  backupFeedbackText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });

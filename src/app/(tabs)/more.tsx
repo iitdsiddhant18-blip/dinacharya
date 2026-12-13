@@ -1,21 +1,25 @@
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
+  BarChart3,
   CheckCircle2,
   ChevronRight,
   FolderKanban,
   Search,
   Settings,
+  Timer,
   Trash2,
 } from 'lucide-react-native';
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { useFocusHistory } from '@/hooks/use-focus-history';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { useWorkspaceSummary } from '@/hooks/use-tasks';
+import { toLocalDateKey } from '@/services/habit-service';
 import { useUiStore } from '@/stores/ui-store';
 import { themeTokens } from '@/theme/tokens';
 
@@ -23,7 +27,15 @@ export default function MoreScreen() {
   const theme = useAppTheme();
   useStatusBarStyle(theme.statusBarSecondary);
 
+  const [todayKey, setTodayKey] = useState(() => toLocalDateKey(Date.now()));
+  useFocusEffect(
+    useCallback(() => {
+      setTodayKey(toLocalDateKey(Date.now()));
+    }, [])
+  );
+
   const { projectCount, completedCount, trashCount } = useWorkspaceSummary();
+  const { todayMinutes } = useFocusHistory(todayKey);
   const setActiveScope = useUiStore((s) => s.setActiveScope);
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
@@ -114,6 +126,54 @@ export default function MoreScreen() {
           <View style={styles.gridRow}>
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityLabel="Open Focus Timer"
+              activeOpacity={0.85}
+              onPress={() => router.push('/focus')}
+              style={styles.tileTap}
+            >
+              <SurfaceCard style={styles.tile} tone="cream">
+                <View style={styles.tileHeader}>
+                  <View style={[styles.iconCircleOrange, { backgroundColor: theme.colors.accent }]}>
+                    <Timer color={theme.colors.inkOnAccent} size={22} strokeWidth={2} />
+                  </View>
+                  <ChevronRight color={theme.colors.inkPrimary} size={18} />
+                </View>
+                <Text style={[styles.tileValueDark, { color: theme.colors.inkPrimary }]}>
+                  {todayMinutes}m
+                </Text>
+                <Text style={[styles.tileLabelDark, { color: theme.colors.inkPrimary }]}>
+                  Focus Timer
+                </Text>
+              </SurfaceCard>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open Analytics and Trends"
+              activeOpacity={0.85}
+              onPress={() => router.push('/analytics')}
+              style={styles.tileTap}
+            >
+              <SurfaceCard style={styles.tile} tone="mint">
+                <View style={styles.tileHeader}>
+                  <View style={[styles.iconCircleCream, { backgroundColor: theme.colors.cardCream }]}>
+                    <BarChart3 color={theme.colors.inkPrimary} size={22} strokeWidth={2} />
+                  </View>
+                  <ChevronRight color={theme.colors.inkPrimary} size={18} />
+                </View>
+                <Text style={[styles.tileValueSmall, { color: theme.colors.inkPrimary }]}>
+                  Trends
+                </Text>
+                <Text style={[styles.tileLabelDark, { color: theme.colors.inkPrimary }]}>
+                  Analytics
+                </Text>
+              </SurfaceCard>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.gridRow}>
+            <TouchableOpacity
+              accessibilityRole="button"
               accessibilityLabel="Open Trash"
               activeOpacity={0.85}
               onPress={() => router.push('/trash')}
@@ -144,8 +204,8 @@ export default function MoreScreen() {
             >
               <SurfaceCard style={styles.tile} tone="deep">
                 <View style={styles.tileHeader}>
-                  <View style={[styles.iconCircleOrange, { backgroundColor: theme.colors.accent }]}>
-                    <Settings color={theme.colors.inkOnAccent} size={22} strokeWidth={2} />
+                  <View style={[styles.iconCircleDark, { backgroundColor: theme.colors.olivePillDark }]}>
+                    <Settings color={theme.colors.inkOnDark} size={22} strokeWidth={2} />
                   </View>
                   <ChevronRight color={theme.colors.inkOnDarkMuted} size={18} />
                 </View>
@@ -153,7 +213,7 @@ export default function MoreScreen() {
                   Settings
                 </Text>
                 <Text style={[styles.tileLabelLight, { color: theme.colors.inkOnDarkMuted }]}>
-                  Theme & v{appVersion}
+                  Theme, Backup & v{appVersion}
                 </Text>
               </SurfaceCard>
             </TouchableOpacity>
