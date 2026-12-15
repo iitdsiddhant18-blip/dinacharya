@@ -11,12 +11,15 @@ import {
   FileSpreadsheet,
   Info,
   LayoutGrid,
+  LogIn,
+  LogOut,
   Palette,
   RefreshCw,
   RotateCcw,
   Share2,
   Shield,
   Upload,
+  User,
 } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import {
@@ -54,8 +57,11 @@ import {
   type NotificationRuntimeStatus,
 } from '@/services/notification-runtime';
 import { buildTodayWidgetSnapshot } from '@/services/widget-snapshot-service';
+import { authService } from '@/services/auth-service';
 import { widgetRuntime } from '@/services/widget-runtime';
+import { useAuthStore } from '@/stores/auth-store';
 import { useThemeStore } from '@/stores/theme-store';
+import { getUserInitials } from '@/utils/auth-helpers';
 import {
   ACCENT_PRESETS,
   type AccentColorKey,
@@ -80,7 +86,11 @@ export default function SettingsScreen() {
 
   const preferences = useThemeStore((s) => s.preferences);
   const setPreferences = useThemeStore((s) => s.setPreferences);
+  const authStatus = useAuthStore((s) => s.status);
+  const authUser = useAuthStore((s) => s.user);
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
+
+  const [authBusy, setAuthBusy] = useState(false);
 
   const [notifStatus, setNotifStatus] = useState<NotificationRuntimeStatus>({
     permission: 'undetermined',
@@ -336,6 +346,53 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    if (authBusy) return;
+    setAuthBusy(true);
+    try {
+      const outcome = await authService.signInWithGoogle();
+      if (outcome.ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+          () => {}
+        );
+      } else if (!outcome.canceled) {
+        Alert.alert(
+          'Sign-In Failed',
+          outcome.error ?? 'Unable to sign in with Google right now.'
+        );
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = () => {
+    if (authBusy) return;
+    Alert.alert(
+      'Sign out?',
+      'Your local tasks and habits stay safely on this device. Sign out of your Google account?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign Out',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setAuthBusy(true);
+              try {
+                await authService.signOut();
+                Haptics.selectionAsync().catch(() => {});
+                router.replace('/login');
+              } finally {
+                setAuthBusy(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  };
+
   const statusText =
     notifStatus.permission === 'granted'
       ? `Notifications: Active · ${notifStatus.scheduledCount} scheduled`
@@ -362,6 +419,128 @@ export default function SettingsScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <SurfaceCard
+            tone="cream"
+            style={[styles.card, { borderColor: theme.colors.borderWarm }]}
+          >
+            <View style={styles.cardHeader}>
+              <User color={theme.colors.inkPrimary} size={18} strokeWidth={2} />
+              <Text style={[styles.cardTitle, { color: theme.colors.inkPrimary }]}>
+                Account
+              </Text>
+            </View>
+
+            {authStatus === 'signed_in' ? (
+              <>
+                <View style={styles.accountRow}>
+                  <View
+                    style={[
+                      styles.avatarCircle,
+                      { backgroundColor: theme.colors.cardMint },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.avatarInitials,
+                        { color: themeTokens.colors.inkPrimary },
+                      ]}
+                    >
+                      {getUserInitials(authUser?.fullName, authUser?.email)}
+                    </Text>
+                  </View>
+                  <View style={styles.accountMeta}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.accountName, { color: theme.colors.inkPrimary }]}
+                    >
+                      {authUser?.fullName ?? 'Google Account'}
+                    </Text>
+                    {authUser?.email ? (
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.accountEmail, { color: theme.colors.inkSecondary }]}
+                      >
+                        {authUser.email}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign Out"
+                  accessibilityState={{ disabled: authBusy }}
+                  activeOpacity={0.85}
+                  disabled={authBusy}
+                  onPress={handleSignOut}
+                  style={[
+                    styles.actionBtn,
+                    {
+                      backgroundColor: theme.colors.sandPill,
+                      opacity: authBusy ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <LogOut color={theme.colors.inkPrimary} size={16} strokeWidth={2.2} />
+                  <Text style={[styles.pillText, { color: theme.colors.inkPrimary }]}>
+                    Sign Out
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <View style={styles.accountRow}>
+                  <View
+                    style={[
+                      styles.avatarCircle,
+                      { backgroundColor: theme.colors.sandPill },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.avatarInitials,
+                        { color: theme.colors.inkPrimary },
+                      ]}
+                    >
+                      D
+                    </Text>
+                  </View>
+                  <View style={styles.accountMeta}>
+                    <Text style={[styles.accountName, { color: theme.colors.inkPrimary }]}>
+                      Offline Guest Mode
+                    </Text>
+                    <Text style={[styles.accountEmail, { color: theme.colors.inkSecondary }]}>
+                      Tasks stay local on your device. Sign in to connect your Google profile.
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign in with Google"
+                  accessibilityState={{ disabled: authBusy }}
+                  activeOpacity={0.85}
+                  disabled={authBusy}
+                  onPress={() => {
+                    void handleGoogleSignIn();
+                  }}
+                  style={[
+                    styles.actionBtn,
+                    {
+                      backgroundColor: theme.colors.accent,
+                      opacity: authBusy ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <LogIn color={theme.colors.inkOnAccent} size={16} strokeWidth={2.2} />
+                  <Text style={[styles.pillText, { color: theme.colors.inkOnAccent }]}>
+                    Sign in with Google
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </SurfaceCard>
+
           <SurfaceCard
             tone="cream"
             style={[styles.card, { borderColor: theme.colors.borderWarm }]}
@@ -1182,5 +1361,33 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatarCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitials: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  accountMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  accountName: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  accountEmail: {
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

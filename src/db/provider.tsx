@@ -10,6 +10,7 @@ import { seedDefaults } from './seed';
 import { createSettingsRepo } from '@/repositories/settings-repo';
 import { createTaskRepo } from '@/repositories/task-repo';
 import { notificationRuntime } from '@/services/notification-runtime';
+import { authService } from '@/services/auth-service';
 import { widgetRuntime } from '@/services/widget-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import { themeTokens } from '@/theme/tokens';
@@ -28,24 +29,37 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
 
   useEffect(() => {
     if (!success) return;
-    try {
-      seedDefaults(db);
-      ensureTasksFts(db);
+    let cancelled = false;
 
-      const bootTaskRepo = createTaskRepo(db);
-      bootTaskRepo.purgeExpiredTrash();
+    void (async () => {
+      try {
+        seedDefaults(db);
+        ensureTasksFts(db);
 
-      const bootSettingsRepo = createSettingsRepo(db);
-      const preferences = bootSettingsRepo.getPreferences();
-      const smartLists = bootSettingsRepo.listSmartLists();
-      useThemeStore.getState().hydrate(preferences, smartLists);
+        const bootTaskRepo = createTaskRepo(db);
+        bootTaskRepo.purgeExpiredTrash();
 
-      setReady(true);
-      void notificationRuntime.reconcileOnLaunch(true);
-      void widgetRuntime.refreshTodayWidget();
-    } catch (err) {
-      setInitError(err instanceof Error ? err : new Error(String(err)));
-    }
+        const bootSettingsRepo = createSettingsRepo(db);
+        const preferences = bootSettingsRepo.getPreferences();
+        const smartLists = bootSettingsRepo.listSmartLists();
+        useThemeStore.getState().hydrate(preferences, smartLists);
+
+        await authService.hydrateAuthSession();
+
+        if (cancelled) return;
+        setReady(true);
+        void notificationRuntime.reconcileOnLaunch(true);
+        void widgetRuntime.refreshTodayWidget();
+      } catch (err) {
+        if (!cancelled) {
+          setInitError(err instanceof Error ? err : new Error(String(err)));
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [success]);
 
   const activeError = error ?? initError;

@@ -15,6 +15,8 @@ import { taskRepo } from '@/repositories';
 import { notificationRuntime } from '@/services/notification-runtime';
 import { widgetRuntime } from '@/services/widget-runtime';
 import { type TaskFilterScope, useUiStore } from '@/stores/ui-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { getFirstName } from '@/utils/auth-helpers';
 import { themeTokens } from '@/theme/tokens';
 import { splitPinnedTasks } from '@/utils/task-sections';
 import { FlashList } from '@shopify/flash-list';
@@ -85,6 +87,8 @@ export default function TodayScreen() {
   const { active: activeProjects } = useProjects();
   const tags = useTags();
   const badgesMap = useTaskBadgesMap();
+  const authUser = useAuthStore((s) => s.user);
+  const firstName = getFirstName(authUser?.fullName);
   const nowDate = new Date(nowMs);
 
   const { pinned: pinnedToday, unpinned: unpinnedToday } = useMemo(
@@ -146,7 +150,7 @@ export default function TodayScreen() {
       <View style={styles.topGreetingRow}>
         <View style={styles.greetingCol}>
           <Text style={[styles.greeting, { color: theme.colors.inkPrimary }]}>
-            {getTimeGreeting(nowDate)}
+            {firstName ? `${getTimeGreeting(nowDate)}, ${firstName}` : getTimeGreeting(nowDate)}
           </Text>
           <Text style={[styles.dateSubtitle, { color: theme.colors.inkSecondary }]}>
             {format(nowDate, 'EEEE, dd MMMM yyyy')}
