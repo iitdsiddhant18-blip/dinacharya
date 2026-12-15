@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DatabaseProvider } from '@/db/provider';
 import { AppLockGate } from '@/components/security/AppLockGate';
+import { useCloudSyncAutoSync } from '@/hooks/use-cloud-sync';
 import { useNotificationListeners } from '@/hooks/use-notification-listeners';
 import { geofenceRuntime, initGeofenceRuntime } from '@/services/geofence-runtime';
 import { initNotificationRuntime } from '@/services/notification-runtime';
@@ -24,6 +25,7 @@ function RuntimeServicesHost() {
   const { hasShareIntent } = useShareIntentContext();
 
   useNotificationListeners();
+  useCloudSyncAutoSync();
 
   useEffect(() => {
     void geofenceRuntime.syncGeofences();

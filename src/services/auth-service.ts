@@ -9,6 +9,7 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { getSupabaseClient } from '@/services/supabase-client';
+import { cloudSyncRuntime } from '@/services/cloud-sync-runtime';
 import { useAuthStore } from '@/stores/auth-store';
 import { type AuthUserProfile, validateAuthEnv } from '@/utils/auth-helpers';
 
@@ -239,6 +240,11 @@ export const authService = {
     }
 
     await writeGuestFlag(false);
+    try {
+      await cloudSyncRuntime.clearLocalSyncState();
+    } catch {
+      // Keep sign-out non-blocking
+    }
     useAuthStore.getState().setSignedOut();
   },
 };

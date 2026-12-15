@@ -6,6 +6,8 @@ import {
   BellRing,
   Check,
   ChevronLeft,
+  Cloud,
+  CloudOff,
   Download,
   ExternalLink,
   FileSpreadsheet,
@@ -58,8 +60,11 @@ import {
 } from '@/services/notification-runtime';
 import { buildTodayWidgetSnapshot } from '@/services/widget-snapshot-service';
 import { authService } from '@/services/auth-service';
+import { formatLastSyncedLabel } from '@/services/cloud-sync-logic';
+import { cloudSyncRuntime } from '@/services/cloud-sync-runtime';
 import { widgetRuntime } from '@/services/widget-runtime';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSyncStore } from '@/stores/sync-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { getUserInitials } from '@/utils/auth-helpers';
 import {
@@ -88,6 +93,10 @@ export default function SettingsScreen() {
   const setPreferences = useThemeStore((s) => s.setPreferences);
   const authStatus = useAuthStore((s) => s.status);
   const authUser = useAuthStore((s) => s.user);
+  const syncStatus = useSyncStore((s) => s.status);
+  const lastSyncedAtMs = useSyncStore((s) => s.lastSyncedAtMs);
+  const syncLastError = useSyncStore((s) => s.lastError);
+  const pendingChanges = useSyncStore((s) => s.pendingChanges);
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
   const [authBusy, setAuthBusy] = useState(false);
@@ -352,6 +361,8 @@ export default function SettingsScreen() {
     try {
       const outcome = await authService.signInWithGoogle();
       if (outcome.ok) {
+        await cloudSyncRuntime.syncOnSignIn();
+        setNowMs(Date.now());
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
           () => {}
         );
@@ -364,6 +375,64 @@ export default function SettingsScreen() {
     } finally {
       setAuthBusy(false);
     }
+  };
+
+  const handleSyncNow = async () => {
+    if (authBusy || syncStatus === 'syncing') return;
+    setAuthBusy(true);
+    try {
+      const res = await cloudSyncRuntime.syncNow();
+      setNowMs(Date.now());
+      if (res.ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+          () => {}
+        );
+      } else if (res.error) {
+        Alert.alert('Cloud Sync', res.error);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleRestoreFromCloud = () => {
+    if (authBusy || syncStatus === 'syncing') return;
+    Alert.alert(
+      'Restore from Cloud?',
+      'This will replace your current local tasks, habits, and settings with your latest cloud backup.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setAuthBusy(true);
+              try {
+                const res = await cloudSyncRuntime.forceRestoreFromCloud();
+                setNowMs(Date.now());
+                if (res.ok && res.restored) {
+                  Haptics.notificationAsync(
+                    Haptics.NotificationFeedbackType.Success
+                  ).catch(() => {});
+                  Alert.alert(
+                    'Cloud Restore Complete',
+                    'Your workspace has been restored from your cloud backup.'
+                  );
+                } else {
+                  Alert.alert(
+                    'Restore Failed',
+                    res.error ?? 'Could not restore workspace from Cloud Sync.'
+                  );
+                }
+              } finally {
+                setAuthBusy(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
   };
 
   const handleSignOut = () => {
@@ -399,6 +468,19 @@ export default function SettingsScreen() {
       : notifStatus.permission === 'denied'
         ? 'Notifications: Denied'
         : 'Notifications: Not enabled yet';
+
+  const syncStatusLabel =
+    syncStatus === 'syncing'
+      ? 'Syncing...'
+      : syncStatus === 'offline'
+        ? 'Offline'
+        : syncStatus === 'error'
+          ? 'Sync Error'
+          : pendingChanges
+            ? 'Pending Changes'
+            : syncStatus === 'synced'
+              ? 'Synced'
+              : 'Ready';
 
   return (
     <ScreenBackground variant="cream">
@@ -463,6 +545,119 @@ export default function SettingsScreen() {
                         {authUser.email}
                       </Text>
                     ) : null}
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.notifStatusBox,
+                    {
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderWarm,
+                    },
+                  ]}
+                >
+                  <View style={styles.notifStatusHeader}>
+                    {syncStatus === 'offline' || syncStatus === 'error' ? (
+                      <CloudOff
+                        color={
+                          syncStatus === 'error'
+                            ? theme.colors.danger
+                            : theme.colors.inkSecondary
+                        }
+                        size={16}
+                        strokeWidth={2}
+                      />
+                    ) : (
+                      <Cloud color={theme.colors.success} size={16} strokeWidth={2} />
+                    )}
+                    <Text
+                      style={[
+                        styles.notifStatusText,
+                        { color: theme.colors.inkPrimary, flex: 1 },
+                      ]}
+                    >
+                      Cloud Sync · {syncStatusLabel}
+                    </Text>
+                  </View>
+
+                  <Text style={[styles.bodyText, { color: theme.colors.inkSecondary }]}>
+                    {formatLastSyncedLabel(lastSyncedAtMs, nowMs)}
+                  </Text>
+
+                  {(syncStatus === 'offline' || syncStatus === 'error') &&
+                  syncLastError ? (
+                    <Text
+                      style={[
+                        styles.backupFeedbackText,
+                        {
+                          color:
+                            syncStatus === 'error'
+                              ? theme.colors.danger
+                              : theme.colors.inkSecondary,
+                        },
+                      ]}
+                    >
+                      {syncLastError}
+                    </Text>
+                  ) : null}
+
+                  <View style={styles.notifActionRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="Sync Now"
+                      accessibilityState={{
+                        disabled: authBusy || syncStatus === 'syncing',
+                      }}
+                      activeOpacity={0.85}
+                      disabled={authBusy || syncStatus === 'syncing'}
+                      onPress={() => {
+                        void handleSyncNow();
+                      }}
+                      style={[
+                        styles.notifActionBtn,
+                        {
+                          backgroundColor: theme.colors.accent,
+                          opacity: authBusy || syncStatus === 'syncing' ? 0.6 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.notifActionBtnText,
+                          { color: theme.colors.inkOnAccent },
+                        ]}
+                      >
+                        {syncStatus === 'syncing' ? 'Syncing...' : 'Sync Now'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="Restore from Cloud"
+                      accessibilityState={{
+                        disabled: authBusy || syncStatus === 'syncing',
+                      }}
+                      activeOpacity={0.85}
+                      disabled={authBusy || syncStatus === 'syncing'}
+                      onPress={handleRestoreFromCloud}
+                      style={[
+                        styles.notifActionBtn,
+                        {
+                          backgroundColor: theme.colors.sandPill,
+                          opacity: authBusy || syncStatus === 'syncing' ? 0.6 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.notifActionBtnText,
+                          { color: theme.colors.inkPrimary },
+                        ]}
+                      >
+                        Restore from Cloud
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
 

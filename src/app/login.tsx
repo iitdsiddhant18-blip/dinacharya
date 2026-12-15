@@ -15,6 +15,7 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
 import { authService } from '@/services/auth-service';
+import { cloudSyncRuntime } from '@/services/cloud-sync-runtime';
 import { useThemeStore } from '@/stores/theme-store';
 import { themeTokens } from '@/theme/tokens';
 
@@ -26,23 +27,29 @@ export default function LoginScreen() {
     (s) => s.preferences.onboardingCompleted
   );
   const [busy, setBusy] = useState(false);
+  const [syncingWorkspace, setSyncingWorkspace] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const navigateAfterAuth = () => {
-    router.replace(onboardingCompleted ? '/(tabs)/today' : '/onboarding');
+  const navigateAfterAuth = (completed: boolean = onboardingCompleted) => {
+    router.replace(completed ? '/(tabs)/today' : '/onboarding');
   };
 
   const handleGoogleSignIn = async () => {
     if (busy) return;
     setBusy(true);
+    setSyncingWorkspace(false);
     setErrorMessage(null);
     try {
       const outcome = await authService.signInWithGoogle();
       if (outcome.ok) {
+        setSyncingWorkspace(true);
+        await cloudSyncRuntime.syncOnSignIn();
+        const latestOnboardingCompleted =
+          useThemeStore.getState().preferences.onboardingCompleted;
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
           () => {}
         );
-        navigateAfterAuth();
+        navigateAfterAuth(latestOnboardingCompleted);
         return;
       }
       if (!outcome.canceled) {
@@ -55,6 +62,7 @@ export default function LoginScreen() {
         err instanceof Error ? err.message : 'Unable to sign in with Google right now.'
       );
     } finally {
+      setSyncingWorkspace(false);
       setBusy(false);
     }
   };
@@ -126,7 +134,7 @@ export default function LoginScreen() {
                 <ActivityIndicator color={theme.colors.inkOnAccent} size="small" />
               ) : null}
               <Text style={[styles.googleBtnText, { color: theme.colors.inkOnAccent }]}>
-                Continue with Google
+                {syncingWorkspace ? 'Syncing your workspace...' : 'Continue with Google'}
               </Text>
             </TouchableOpacity>
 
