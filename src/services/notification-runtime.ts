@@ -70,6 +70,25 @@ export function initNotificationRuntime(): void {
   Notifications.registerTaskAsync(BACKGROUND_NOTIFICATION_TASK).catch(() => {});
 }
 
+function buildFocusAlertCopy(
+  phase: 'work' | 'shortBreak' | 'longBreak',
+  taskTitle?: string | null
+): { title: string; body: string } {
+  const title =
+    phase === 'work'
+      ? 'Focus session complete'
+      : phase === 'shortBreak'
+        ? 'Short break finished'
+        : 'Long break finished';
+  const body =
+    phase === 'work'
+      ? taskTitle
+        ? `Great work on "${taskTitle}". Time for a break!`
+        : 'Focus block finished. Take a well-earned break!'
+      : 'Break time is over. Ready for your next focus session?';
+  return { title, body };
+}
+
 export const notificationRuntime = {
   async getStatus(): Promise<NotificationRuntimeStatus> {
     if (Platform.OS === 'web') {
@@ -121,17 +140,37 @@ export const notificationRuntime = {
   },
 
   async ensurePermissionAndSyncTask(taskId: string): Promise<boolean> {
+    const granted = await this.ensurePermissionForInteractiveFeature();
+    if (!granted) {
+      return false;
+    }
+    try {
+      await service.scheduleTaskReminders(taskId);
+      await service.syncDailySummaryNotifications();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async ensurePermissionForInteractiveFeature(): Promise<boolean> {
     if (Platform.OS === 'web') {
       return false;
     }
     try {
-      const status = await expoNotificationDriver.requestPermission();
-      if (status !== 'granted') {
-        return false;
+      const current = await expoNotificationDriver.getPermissionStatus();
+      if (current === 'granted') {
+        await expoNotificationDriver.ensureSetup();
+        return true;
       }
-      await service.scheduleTaskReminders(taskId);
-      await service.syncDailySummaryNotifications();
-      return true;
+      if (current === 'undetermined') {
+        const requested = await expoNotificationDriver.requestPermission();
+        if (requested === 'granted') {
+          await expoNotificationDriver.ensureSetup();
+          return true;
+        }
+      }
+      return false;
     } catch {
       return false;
     }
@@ -218,24 +257,13 @@ export const notificationRuntime = {
     }
 
     try {
-      const permission = await expoNotificationDriver.getPermissionStatus();
-      if (permission !== 'granted') {
+      const granted = await this.ensurePermissionForInteractiveFeature();
+      if (!granted) {
         return null;
       }
       await expoNotificationDriver.ensureSetup();
 
-      const title =
-        phase === 'work'
-          ? 'Focus session complete'
-          : phase === 'shortBreak'
-            ? 'Short break finished'
-            : 'Long break finished';
-      const body =
-        phase === 'work'
-          ? taskTitle
-            ? `Great work on "${taskTitle}". Time for a break!`
-            : 'Focus block finished. Take a well-earned break!'
-          : 'Break time is over. Ready for your next focus session?';
+      const { title, body } = buildFocusAlertCopy(phase, taskTitle);
 
       return await Notifications.scheduleNotificationAsync({
         content: {
@@ -258,6 +286,33 @@ export const notificationRuntime = {
       });
     } catch {
       return null;
+    }
+  },
+
+  async notifyFocusCompletedNow(
+    phase: 'work' | 'shortBreak' | 'longBreak',
+    taskTitle?: string | null
+  ): Promise<void> {
+    if (Platform.OS === 'web') return;
+    try {
+      const permission = await expoNotificationDriver.getPermissionStatus();
+      if (permission !== 'granted') {
+        return;
+      }
+      await expoNotificationDriver.ensureSetup();
+      const { title, body } = buildFocusAlertCopy(phase, taskTitle);
+      await expoNotificationDriver.presentImmediate?.({
+        title,
+        body,
+        channelId: NOTIFICATION_CHANNELS.focus,
+        data: {
+          kind: 'focus-timer',
+          phase,
+          triggerAt: Date.now(),
+        },
+      });
+    } catch {
+      // Never block focus timer state transitions if alert delivery fails
     }
   },
 

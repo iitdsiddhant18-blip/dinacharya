@@ -63,7 +63,15 @@ export default function EditTaskScreen() {
       void geofenceRuntime.syncGeofences();
     }
     if (relations.reminderOffsetMin !== null && values.dueAt !== null) {
-      void notificationRuntime.ensurePermissionAndSyncTask(task.id);
+      void (async () => {
+        const granted =
+          await notificationRuntime.ensurePermissionForInteractiveFeature();
+        if (granted) {
+          await notificationRuntime.syncTask(task.id);
+        } else {
+          await notificationRuntime.cancelTask(task.id);
+        }
+      })();
     } else {
       void notificationRuntime.cancelTask(task.id);
     }

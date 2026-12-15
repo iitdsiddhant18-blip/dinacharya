@@ -60,7 +60,15 @@ export default function NewTaskScreen() {
       void geofenceRuntime.syncGeofences();
     }
     if (relations.reminderOffsetMin !== null && values.dueAt !== null) {
-      void notificationRuntime.ensurePermissionAndSyncTask(created.id);
+      void (async () => {
+        const granted =
+          await notificationRuntime.ensurePermissionForInteractiveFeature();
+        if (granted) {
+          await notificationRuntime.syncTask(created.id);
+        } else {
+          await notificationRuntime.syncSummaries();
+        }
+      })();
     } else {
       void notificationRuntime.syncSummaries();
     }

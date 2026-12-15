@@ -1,3 +1,6 @@
+'use no memo';
+/** @jsxImportSource react */
+
 import React from 'react';
 import { FlexWidget, TextWidget, type WidgetRepresentation } from 'react-native-android-widget';
 import type { TodayWidgetSnapshot } from '@/services/widget-snapshot-service';
@@ -28,7 +31,7 @@ const LIGHT_PALETTE = {
 } as const;
 
 const DARK_PALETTE = {
-  bg: '#1E221B',
+  bg: '#1C2019',
   card: '#292E25',
   border: '#3E4539',
   ink: '#F4F2E8',
@@ -55,7 +58,7 @@ export function DinacharyaTodayWidget({
         width: 'match_parent',
         height: 'match_parent',
         backgroundColor: p.bg,
-        borderRadius: 24,
+        borderRadius: 20,
         borderWidth: 1,
         borderColor: p.border,
         padding: 14,

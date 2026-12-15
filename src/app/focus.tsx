@@ -181,22 +181,31 @@ export default function FocusScreen() {
     const endedAt = timer.targetEndMs ?? nowMs;
     const startedAt = timer.startedAtMs ?? Math.max(0, endedAt - totalMs);
     const durationSeconds = Math.max(1, Math.round((endedAt - startedAt) / 1000));
+    const completedPhase = timer.phase;
+    const completedTaskTitle = linkedTask?.title ?? null;
 
-    if (timer.phase === 'work') {
+    if (completedPhase === 'work') {
       persistCompletedWorkSession(startedAt, endedAt, durationSeconds);
     }
 
     void notificationRuntime.cancelFocusNotification(scheduledNotificationId);
+    setScheduledNotificationId(null);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => {}
+    );
+    void notificationRuntime.notifyFocusCompletedNow(
+      completedPhase,
+      completedTaskTitle
     );
     completePhase();
   }, [
     completePhase,
+    linkedTask?.title,
     nowMs,
     persistCompletedWorkSession,
     remainingMs,
     scheduledNotificationId,
+    setScheduledNotificationId,
     timer.phase,
     timer.startedAtMs,
     timer.status,

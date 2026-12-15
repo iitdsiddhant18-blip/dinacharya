@@ -4,10 +4,13 @@ import {
   requestWidgetUpdate,
   type WidgetTaskHandlerProps,
 } from 'react-native-android-widget';
-import { taskQueries, taskRepo } from '@/repositories';
+import { db } from '@/db/client';
+import { seedDefaults } from '@/db/seed';
+import { taskRepo } from '@/repositories';
 import { notificationRuntime } from '@/services/notification-runtime';
 import {
   buildTodayWidgetSnapshot,
+  DEFAULT_WIDGET_MAX_ITEMS,
   type TodayWidgetSnapshot,
 } from '@/services/widget-snapshot-service';
 import {
@@ -18,12 +21,23 @@ import { renderDinacharyaTodayWidget } from '@/widgets/DinacharyaTodayWidget';
 
 let widgetRuntimeInitialized = false;
 
-export function loadTodayWidgetSnapshot(nowMs: number = Date.now()): TodayWidgetSnapshot {
+export function markWidgetRuntimeInitialized(): void {
+  widgetRuntimeInitialized = true;
+}
+
+export function loadTodayWidgetSnapshot(
+  nowMs: number = Date.now()
+): TodayWidgetSnapshot {
   try {
-    const activeTasks = taskQueries.allActiveTasks().all();
-    return buildTodayWidgetSnapshot(activeTasks, nowMs);
+    seedDefaults(db);
+    const activeTasks = taskRepo.listAllActive();
+    return buildTodayWidgetSnapshot(
+      activeTasks,
+      nowMs,
+      DEFAULT_WIDGET_MAX_ITEMS
+    );
   } catch {
-    return buildTodayWidgetSnapshot([], nowMs);
+    return buildTodayWidgetSnapshot([], nowMs, DEFAULT_WIDGET_MAX_ITEMS);
   }
 }
 
@@ -34,26 +48,36 @@ export async function handleWidgetTaskAction(
     return;
   }
 
-  if (props.widgetAction === 'WIDGET_CLICK') {
-    const completeTaskId = extractWidgetCompleteTaskId(
-      props.clickAction,
-      props.clickActionData
-    );
-    if (completeTaskId) {
-      try {
-        const existing = taskRepo.getById(completeTaskId);
-        if (existing && existing.status === 'todo') {
-          taskRepo.toggleDone(completeTaskId);
-          void notificationRuntime.syncTasksAfterBulkChange();
+  try {
+    if (props.widgetAction === 'WIDGET_CLICK') {
+      const completeTaskId = extractWidgetCompleteTaskId(
+        props.clickAction,
+        props.clickActionData
+      );
+      if (completeTaskId) {
+        try {
+          seedDefaults(db);
+          const existing = taskRepo.getById(completeTaskId);
+          if (existing && existing.status === 'todo') {
+            taskRepo.toggleDone(completeTaskId);
+            void notificationRuntime.syncTasksAfterBulkChange();
+          }
+        } catch {
+          // Keep widget render resilient on stale/missing task IDs
         }
-      } catch {
-        // Keep widget render resilient on stale/missing task IDs
       }
     }
-  }
 
-  const snapshot = loadTodayWidgetSnapshot();
-  props.renderWidget(renderDinacharyaTodayWidget(snapshot));
+    const snapshot = loadTodayWidgetSnapshot();
+    props.renderWidget(renderDinacharyaTodayWidget(snapshot));
+  } catch {
+    const fallbackSnapshot = buildTodayWidgetSnapshot(
+      [],
+      Date.now(),
+      DEFAULT_WIDGET_MAX_ITEMS
+    );
+    props.renderWidget(renderDinacharyaTodayWidget(fallbackSnapshot));
+  }
 }
 
 export function initWidgetRuntime(): void {

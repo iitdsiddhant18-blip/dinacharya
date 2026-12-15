@@ -1,10 +1,16 @@
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import {
+  AndroidAudioContentType,
+  AndroidAudioUsage,
+  AndroidImportance,
+  AndroidNotificationVisibility,
+} from 'expo-notifications';
 import { Platform } from 'react-native';
 import {
   NOTIFICATION_ACTIONS,
   NOTIFICATION_CHANNELS,
   TASK_REMINDER_CATEGORY_ID,
+  type ImmediateNotificationRequest,
   type NotificationDriver,
   type NotificationPayloadData,
   type NotificationPermissionState,
@@ -28,7 +34,7 @@ export function configureForegroundNotificationHandler(): void {
       shouldShowBanner: true,
       shouldShowList: true,
       shouldPlaySound: true,
-      shouldSetBadge: false,
+      shouldSetBadge: true,
     }),
   });
 }
@@ -42,28 +48,53 @@ export const expoNotificationDriver: NotificationDriver = {
         NOTIFICATION_CHANNELS.reminders,
         {
           name: 'Task Reminders',
-          importance: AndroidImportance.HIGH,
-          vibrationPattern: [0, 220, 140, 220],
+          importance: AndroidImportance.MAX,
+          sound: 'default',
+          enableVibrate: true,
+          vibrationPattern: [0, 250, 250, 250],
+          lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
           lightColor: '#FF5D22',
-          sound: 'default',
-        }
-      );
-
-      await Notifications.setNotificationChannelAsync(
-        NOTIFICATION_CHANNELS.dailySummary,
-        {
-          name: 'Daily Summary & Review',
-          importance: AndroidImportance.DEFAULT,
-          sound: 'default',
+          bypassDnd: false,
+          showBadge: true,
+          audioAttributes: {
+            usage: AndroidAudioUsage.NOTIFICATION,
+            contentType: AndroidAudioContentType.SONIFICATION,
+          },
         }
       );
 
       await Notifications.setNotificationChannelAsync(
         NOTIFICATION_CHANNELS.focus,
         {
-          name: 'Focus Timer',
+          name: 'Focus Timer Alerts',
+          importance: AndroidImportance.MAX,
+          sound: 'default',
+          enableVibrate: true,
+          vibrationPattern: [0, 350, 200, 350],
+          lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+          lightColor: '#74B49B',
+          showBadge: true,
+          audioAttributes: {
+            usage: AndroidAudioUsage.NOTIFICATION,
+            contentType: AndroidAudioContentType.SONIFICATION,
+          },
+        }
+      );
+
+      await Notifications.setNotificationChannelAsync(
+        NOTIFICATION_CHANNELS.summary,
+        {
+          name: 'Daily Summaries',
           importance: AndroidImportance.HIGH,
           sound: 'default',
+          enableVibrate: true,
+          vibrationPattern: [0, 200, 150, 200],
+          lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+          showBadge: true,
+          audioAttributes: {
+            usage: AndroidAudioUsage.NOTIFICATION,
+            contentType: AndroidAudioContentType.SONIFICATION,
+          },
         }
       );
     }
@@ -116,6 +147,24 @@ export const expoNotificationDriver: NotificationDriver = {
       date: new Date(request.triggerAt),
       ...(Platform.OS === 'android' ? { channelId: request.channelId } : {}),
     };
+
+    return Notifications.scheduleNotificationAsync({
+      content: {
+        title: request.title,
+        body: request.body,
+        sound: 'default',
+        categoryIdentifier: request.categoryIdentifier,
+        data: { ...request.data },
+      },
+      trigger,
+    });
+  },
+
+  async presentImmediate(request: ImmediateNotificationRequest): Promise<string> {
+    await this.ensureSetup();
+
+    const trigger: Notifications.NotificationTriggerInput =
+      Platform.OS === 'android' ? { channelId: request.channelId } : null;
 
     return Notifications.scheduleNotificationAsync({
       content: {

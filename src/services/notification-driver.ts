@@ -1,7 +1,8 @@
 export const NOTIFICATION_CHANNELS = {
-  reminders: 'reminders',
-  dailySummary: 'daily-summary',
-  focus: 'focus',
+  reminders: 'reminders_v2',
+  focus: 'focus_v2',
+  dailySummary: 'summary_v2',
+  summary: 'summary_v2',
 } as const;
 
 export type NotificationChannelId =
@@ -52,11 +53,20 @@ export interface ScheduledOsNotification {
   data: Partial<NotificationPayloadData>;
 }
 
+export interface ImmediateNotificationRequest {
+  title: string;
+  body: string;
+  channelId: NotificationChannelId;
+  categoryIdentifier?: string;
+  data: Record<string, unknown>;
+}
+
 export interface NotificationDriver {
   ensureSetup(): Promise<void>;
   getPermissionStatus(): Promise<NotificationPermissionState>;
   requestPermission(): Promise<NotificationPermissionState>;
   schedule(request: ScheduleNotificationRequest): Promise<string>;
+  presentImmediate?(request: ImmediateNotificationRequest): Promise<string>;
   cancel(notificationId: string): Promise<void>;
   getAllScheduled(): Promise<ScheduledOsNotification[]>;
 }

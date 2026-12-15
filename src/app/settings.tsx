@@ -175,7 +175,7 @@ export default function SettingsScreen() {
     if (success) {
       Alert.alert(
         'Test Reminder Scheduled',
-        'Test reminder scheduled — close or background Dinacharya now; it will arrive in 10 seconds.'
+        'Test reminder scheduled on reminders_v2 — close or background Dinacharya now; it will ring with alert sound in 10 seconds.'
       );
     } else {
       Alert.alert(
