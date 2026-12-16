@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.siddharya314.dinacharya.alarm.DinacharyaAlarmModule"]
+  }
+}

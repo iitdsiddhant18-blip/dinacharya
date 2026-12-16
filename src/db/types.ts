@@ -15,3 +15,7 @@ export type HabitLogRecord = typeof schema.habitLogs.$inferSelect;
 export type FocusSessionRecord = typeof schema.focusSessions.$inferSelect;
 export type LocationRecord = typeof schema.locations.$inferSelect;
 export type AttachmentRecord = typeof schema.attachments.$inferSelect;
+export type Alarm = typeof schema.alarms.$inferSelect;
+export type NewAlarm = typeof schema.alarms.$inferInsert;
+export type AlarmLog = typeof schema.alarmLogs.$inferSelect;
+export type NewAlarmLog = typeof schema.alarmLogs.$inferInsert;

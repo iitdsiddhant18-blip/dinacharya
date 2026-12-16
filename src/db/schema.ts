@@ -23,6 +23,9 @@ export type AttachmentType = (typeof ATTACHMENT_TYPES)[number];
 export const FOCUS_TYPES = ['focus', 'break'] as const;
 export type FocusType = (typeof FOCUS_TYPES)[number];
 
+export const ALARM_LOG_STATUSES = ['ringing', 'snoozed', 'awake', 'missed'] as const;
+export type AlarmLogStatus = (typeof ALARM_LOG_STATUSES)[number];
+
 export const projects = sqliteTable('projects', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -214,3 +217,42 @@ export const settings = sqliteTable('settings', {
   value: text('value').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
+
+export const alarms = sqliteTable('alarms', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull().default('Alarm'),
+  hour: integer('hour').notNull(),
+  minute: integer('minute').notNull(),
+  repeatDaysJson: text('repeat_days_json').notNull().default('[]'),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  snoozeMinutes: integer('snooze_minutes').notNull().default(5),
+  maxSnoozes: integer('max_snoozes').notNull().default(3),
+  vibrate: integer('vibrate', { mode: 'boolean' }).notNull().default(true),
+  soundKey: text('sound_key').notNull().default('default'),
+  nextTriggerAt: integer('next_trigger_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const alarmLogs = sqliteTable(
+  'alarm_logs',
+  {
+    id: text('id').primaryKey(),
+    alarmId: text('alarm_id').references(() => alarms.id, { onDelete: 'set null' }),
+    alarmLabel: text('alarm_label').notNull(),
+    dateKey: text('date_key').notNull(),
+    scheduledAt: integer('scheduled_at').notNull(),
+    firstFiredAt: integer('first_fired_at'),
+    snoozeCount: integer('snooze_count').notNull().default(0),
+    snoozeTimestampsJson: text('snooze_timestamps_json').notNull().default('[]'),
+    dismissedAt: integer('dismissed_at'),
+    wakeDelayMinutes: integer('wake_delay_minutes'),
+    status: text('status').$type<AlarmLogStatus>().notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_alarm_logs_date_key').on(table.dateKey),
+    index('idx_alarm_logs_alarm_scheduled').on(table.alarmId, table.scheduledAt),
+  ]
+);

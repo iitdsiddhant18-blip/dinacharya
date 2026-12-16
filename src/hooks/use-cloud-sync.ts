@@ -2,6 +2,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { taskQueries } from '@/repositories';
+import { alarmQueries } from '@/repositories/alarm-repo';
 import {
   SYNC_DEBOUNCE_MS,
   SYNC_RESUME_MIN_INTERVAL_MS,
@@ -43,6 +44,8 @@ export function useCloudSyncAutoSync(): void {
   const { data: habitMeta = [] } = useLiveQuery(taskQueries.habitMetadata());
   const { data: focusMeta = [] } = useLiveQuery(taskQueries.focusMetadata());
   const { data: locationMeta = [] } = useLiveQuery(taskQueries.locationMetadata());
+  const { data: alarms = [] } = useLiveQuery(alarmQueries.allAlarms());
+  const { data: alarmLogs = [] } = useLiveQuery(alarmQueries.recentLogs(200));
 
   const workspaceSignature = useMemo(() => {
     const parts = [
@@ -61,6 +64,8 @@ export function useCloudSyncAutoSync(): void {
       summarizeRows(habitMeta),
       summarizeRows(focusMeta),
       summarizeRows(locationMeta),
+      summarizeRows(alarms),
+      summarizeRows(alarmLogs),
       JSON.stringify(preferences),
       JSON.stringify(smartLists),
     ];
@@ -81,6 +86,8 @@ export function useCloudSyncAutoSync(): void {
     habitMeta,
     focusMeta,
     locationMeta,
+    alarms,
+    alarmLogs,
     preferences,
     smartLists,
   ]);

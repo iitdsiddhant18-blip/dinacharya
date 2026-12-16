@@ -3,6 +3,9 @@ import { isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { ensureTasksFts } from '@/db/fts';
 import {
+  ALARM_LOG_STATUSES,
+  alarmLogs,
+  alarms,
   ATTACHMENT_TYPES,
   attachments,
   checklistItems,
@@ -175,6 +178,38 @@ const settingRowSchema = z.object({
   updatedAt: z.number().int(),
 });
 
+const alarmRowSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  hour: z.number().int().min(0).max(23),
+  minute: z.number().int().min(0).max(59),
+  repeatDaysJson: z.string(),
+  enabled: z.boolean(),
+  snoozeMinutes: z.number().int().min(1).max(30),
+  maxSnoozes: z.number().int().min(0).max(10),
+  vibrate: z.boolean(),
+  soundKey: z.string().min(1),
+  nextTriggerAt: z.number().int().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+
+const alarmLogRowSchema = z.object({
+  id: z.string().min(1),
+  alarmId: z.string().nullable(),
+  alarmLabel: z.string().min(1),
+  dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid alarm log date format'),
+  scheduledAt: z.number().int(),
+  firstFiredAt: z.number().int().nullable(),
+  snoozeCount: z.number().int().min(0),
+  snoozeTimestampsJson: z.string(),
+  dismissedAt: z.number().int().nullable(),
+  wakeDelayMinutes: z.number().int().nullable(),
+  status: z.enum(ALARM_LOG_STATUSES),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+
 const backupCountsSchema = z.object({
   projects: z.number().int().min(0),
   locations: z.number().int().min(0).optional().default(0),
@@ -188,6 +223,8 @@ const backupCountsSchema = z.object({
   attachments: z.number().int().min(0).optional().default(0),
   focusSessions: z.number().int().min(0),
   settings: z.number().int().min(0),
+  alarms: z.number().int().min(0).optional().default(0),
+  alarmLogs: z.number().int().min(0).optional().default(0),
 });
 
 const backupEnvelopeSchema = z.object({
@@ -208,6 +245,8 @@ const backupEnvelopeSchema = z.object({
     attachments: z.array(attachmentRowSchema).default([]),
     focusSessions: z.array(focusSessionRowSchema),
     settings: z.array(settingRowSchema),
+    alarms: z.array(alarmRowSchema).default([]),
+    alarmLogs: z.array(alarmLogRowSchema).default([]),
   }),
 });
 
@@ -226,6 +265,8 @@ export type BackupCounts = {
   attachments: number;
   focusSessions: number;
   settings: number;
+  alarms: number;
+  alarmLogs: number;
 };
 
 export type BackupValidationResult =
@@ -252,6 +293,8 @@ function buildCounts(data: DinacharyaBackupV1['data']): BackupCounts {
     attachments: data.attachments.length,
     focusSessions: data.focusSessions.length,
     settings: data.settings.length,
+    alarms: data.alarms.length,
+    alarmLogs: data.alarmLogs.length,
   };
 }
 
@@ -288,6 +331,8 @@ export function exportWorkspaceJson(
     attachments: db.select().from(attachments).all(),
     focusSessions: db.select().from(focusSessions).all(),
     settings: db.select().from(settings).all(),
+    alarms: db.select().from(alarms).all(),
+    alarmLogs: db.select().from(alarmLogs).all(),
   };
 
   const envelope: DinacharyaBackupV1 = {
@@ -344,6 +389,8 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
   collectUniqueIds(data.habitLogs, 'habitLog', errors);
   collectUniqueIds(data.attachments, 'attachment', errors);
   collectUniqueIds(data.focusSessions, 'focusSession', errors);
+  const alarmIds = collectUniqueIds(data.alarms, 'alarm', errors);
+  collectUniqueIds(data.alarmLogs, 'alarmLog', errors);
 
   const settingKeys = new Set<string>();
   for (const s of data.settings) {
@@ -435,6 +482,14 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
     }
   }
 
+  for (const log of data.alarmLogs) {
+    if (log.alarmId !== null && !alarmIds.has(log.alarmId)) {
+      errors.push(
+        `alarmLog "${log.id}" references missing alarmId "${log.alarmId}"`
+      );
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors };
   }
@@ -472,6 +527,8 @@ export function restoreWorkspaceJson(
 
   db.transaction((tx) => {
     // 1. Delete children before parents to preserve PRAGMA foreign_keys = ON
+    tx.delete(alarmLogs).run();
+    tx.delete(alarms).run();
     tx.delete(settings).run();
     tx.delete(focusSessions).run();
     tx.delete(attachments).run();
@@ -508,6 +565,8 @@ export function restoreWorkspaceJson(
       (c) => tx.insert(focusSessions).values(c).run(),
       data.focusSessions
     );
+    insertRowsChunked((c) => tx.insert(alarms).values(c).run(), data.alarms);
+    insertRowsChunked((c) => tx.insert(alarmLogs).values(c).run(), data.alarmLogs);
     insertRowsChunked((c) => tx.insert(settings).values(c).run(), data.settings);
   });
 

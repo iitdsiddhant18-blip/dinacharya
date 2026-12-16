@@ -19,6 +19,7 @@ import {
   isWorkspaceEffectivelyEmpty,
   type SyncDirection,
 } from '@/services/cloud-sync-logic';
+import { alarmRuntime } from '@/services/alarm-runtime';
 import { geofenceRuntime } from '@/services/geofence-runtime';
 import { notificationRuntime } from '@/services/notification-runtime';
 import { getSupabaseClient } from '@/services/supabase-client';
@@ -509,6 +510,7 @@ export const cloudSyncRuntime = createCloudSyncRuntime({
     void notificationRuntime.reconcileOnLaunch(true);
     void geofenceRuntime.syncGeofences();
     void widgetRuntime.refreshTodayWidget();
+    void alarmRuntime.syncAllAlarmsToNative();
   },
   appVersion: Constants.expoConfig?.version ?? '1.0.0',
   now: () => Date.now(),

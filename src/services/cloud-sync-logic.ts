@@ -73,6 +73,8 @@ export function isWorkspaceEffectivelyEmpty(payload: unknown): boolean {
 
   const locations = Array.isArray(d.locations) ? d.locations : [];
   const tags = Array.isArray(d.tags) ? d.tags : [];
+  const alarms = Array.isArray(d.alarms) ? d.alarms : [];
+  const alarmLogs = Array.isArray(d.alarmLogs) ? d.alarmLogs : [];
 
   if (
     d.tasks.length > 0 ||
@@ -80,7 +82,9 @@ export function isWorkspaceEffectivelyEmpty(payload: unknown): boolean {
     d.habitLogs.length > 0 ||
     d.focusSessions.length > 0 ||
     locations.length > 0 ||
-    tags.length > 0
+    tags.length > 0 ||
+    alarms.length > 0 ||
+    alarmLogs.length > 0
   ) {
     return false;
   }
