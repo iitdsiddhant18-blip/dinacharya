@@ -67,6 +67,7 @@ export default function RootLayout() {
                 <Stack.Screen name="habit/[id]" />
                 <Stack.Screen name="focus" />
                 <Stack.Screen name="analytics" />
+                <Stack.Screen name="alarms" />
                 <Stack.Screen name="locations" />
                 <Stack.Screen name="share" />
                 <Stack.Screen name="search" />

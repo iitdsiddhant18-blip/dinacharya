@@ -7,6 +7,7 @@ import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UndoSnackbar } from '@/components/ui/UndoSnackbar';
 import type { TaskRecord } from '@/db/types';
+import { useAlarms } from '@/hooks/use-alarms';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useProjects, useTags, useTaskBadgesMap } from '@/hooks/use-organization';
 import { useStatusBarStyle } from '@/hooks/use-status-bar';
@@ -23,6 +24,7 @@ import { FlashList } from '@shopify/flash-list';
 import { format } from 'date-fns';
 import { router, useFocusEffect } from 'expo-router';
 import {
+  AlarmClock,
   ArrowUpDown,
   Check,
   CheckCircle2,
@@ -84,6 +86,7 @@ export default function TodayScreen() {
   );
 
   const { today, overdue, completed, counts } = useTaskViews(nowMs);
+  const { nextAlarm } = useAlarms();
   const { active: activeProjects } = useProjects();
   const tags = useTags();
   const badgesMap = useTaskBadgesMap();
@@ -156,43 +159,81 @@ export default function TodayScreen() {
             {format(nowDate, 'EEEE, dd MMMM yyyy')}
           </Text>
         </View>
-        {canReorder ? (
+        <View style={styles.headerActionsRow}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={effectiveReorderMode ? 'Finish reordering' : 'Reorder today tasks'}
+            accessibilityLabel={
+              nextAlarm
+                ? `Open Alarms. Next alarm at ${nextAlarm.timeLabel}`
+                : 'Open Alarms and Wake-Up tracker'
+            }
             activeOpacity={0.82}
-            onPress={() => {
-              clearSelection();
-              setReorderMode((prev) => !prev);
-            }}
+            onPress={() => router.push('/alarms')}
             style={[
-              styles.reorderBtn,
+              styles.alarmShortcutPill,
               {
-                backgroundColor: effectiveReorderMode
-                  ? theme.colors.accent
+                backgroundColor: nextAlarm
+                  ? theme.colors.olivePillDark
                   : theme.colors.sandPill,
               },
             ]}
           >
-            {effectiveReorderMode ? (
-              <Check color={theme.colors.inkOnAccent} size={15} strokeWidth={2.5} />
-            ) : (
-              <ArrowUpDown color={theme.colors.inkPrimary} size={15} strokeWidth={2} />
-            )}
+            <AlarmClock
+              color={nextAlarm ? theme.colors.accent : theme.colors.inkPrimary}
+              size={15}
+              strokeWidth={2.2}
+            />
             <Text
               style={[
-                styles.reorderBtnText,
+                styles.alarmShortcutText,
                 {
-                  color: effectiveReorderMode
-                    ? theme.colors.inkOnAccent
+                  color: nextAlarm
+                    ? theme.colors.inkOnDark
                     : theme.colors.inkPrimary,
                 },
               ]}
             >
-              {effectiveReorderMode ? 'Done' : 'Order'}
+              {nextAlarm ? nextAlarm.timeLabel : 'Alarms'}
             </Text>
           </TouchableOpacity>
-        ) : null}
+          {canReorder ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={effectiveReorderMode ? 'Finish reordering' : 'Reorder today tasks'}
+              activeOpacity={0.82}
+              onPress={() => {
+                clearSelection();
+                setReorderMode((prev) => !prev);
+              }}
+              style={[
+                styles.reorderBtn,
+                {
+                  backgroundColor: effectiveReorderMode
+                    ? theme.colors.accent
+                    : theme.colors.sandPill,
+                },
+              ]}
+            >
+              {effectiveReorderMode ? (
+                <Check color={theme.colors.inkOnAccent} size={15} strokeWidth={2.5} />
+              ) : (
+                <ArrowUpDown color={theme.colors.inkPrimary} size={15} strokeWidth={2} />
+              )}
+              <Text
+                style={[
+                  styles.reorderBtnText,
+                  {
+                    color: effectiveReorderMode
+                      ? theme.colors.inkOnAccent
+                      : theme.colors.inkPrimary,
+                  },
+                ]}
+              >
+                {effectiveReorderMode ? 'Done' : 'Order'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
 
       <TouchableOpacity
@@ -496,6 +537,23 @@ const styles = StyleSheet.create({
     gap: 6,
     borderRadius: themeTokens.radius.pill,
     paddingHorizontal: 14,
+  },
+  headerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  alarmShortcutPill: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: themeTokens.radius.pill,
+    paddingHorizontal: 12,
+  },
+  alarmShortcutText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   reorderBtnActive: {
     backgroundColor: themeTokens.colors.accentOrange,

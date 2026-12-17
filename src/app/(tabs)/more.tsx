@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import {
+  AlarmClock,
   BarChart3,
   CheckCircle2,
   ChevronRight,
@@ -16,6 +17,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { useAlarms } from '@/hooks/use-alarms';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useFocusHistory } from '@/hooks/use-focus-history';
 import { useLocations } from '@/hooks/use-locations';
@@ -39,6 +41,7 @@ export default function MoreScreen() {
   const { projectCount, completedCount, trashCount } = useWorkspaceSummary();
   const { todayMinutes } = useFocusHistory(todayKey);
   const savedLocations = useLocations();
+  const { nextAlarm } = useAlarms();
   const setActiveScope = useUiStore((s) => s.setActiveScope);
   const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
@@ -93,6 +96,37 @@ export default function MoreScreen() {
               <Text style={[styles.searchBarText, { color: theme.colors.inkOnDark }]}>
                 Saved Locations ({savedLocations.length})
               </Text>
+            </View>
+            <ChevronRight color={theme.colors.inkOnDarkMuted} size={18} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open Alarms and Wake-Up tracker"
+            activeOpacity={0.85}
+            onPress={() => router.push('/alarms')}
+            style={[
+              styles.alarmsShortcutCard,
+              {
+                backgroundColor: theme.colors.canvasDeep,
+                borderColor: theme.colors.borderOnDark,
+              },
+            ]}
+          >
+            <View style={styles.alarmsShortcutLeft}>
+              <View style={[styles.iconCircleDark, { backgroundColor: theme.colors.olivePillDark }]}>
+                <AlarmClock color={theme.colors.accent} size={20} strokeWidth={2.2} />
+              </View>
+              <View style={styles.alarmsTextCol}>
+                <Text style={[styles.searchBarText, { color: theme.colors.inkOnDark }]}>
+                  Alarms & Wake-Up
+                </Text>
+                <Text style={[styles.alarmsSubText, { color: theme.colors.inkOnDarkMuted }]}>
+                  {nextAlarm
+                    ? `Next: ${nextAlarm.timeLabel} · ${nextAlarm.countdownLabel}`
+                    : 'Set daily alarms & track wake-ups'}
+                </Text>
+              </View>
             </View>
             <ChevronRight color={theme.colors.inkOnDarkMuted} size={18} />
           </TouchableOpacity>
@@ -289,6 +323,31 @@ const styles = StyleSheet.create({
   searchBarText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  alarmsShortcutCard: {
+    minHeight: 68,
+    borderRadius: themeTokens.radius.card,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 2,
+  },
+  alarmsShortcutLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  alarmsTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  alarmsSubText: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   gridRow: {
     flexDirection: 'row',
